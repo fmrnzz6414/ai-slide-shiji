@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>AIスライド指示メーカー</title>
+<meta name="claude:search" content="自社のPowerPointテンプレート（.pptx/.potx）をブラウザで読み込み、スライドマスターの帯・ロゴ・色・フォント・文字を置ける範囲を読み取るツール。読み取った型から、ChatGPTやClaudeなどのAIに自社フォーマットに合ったスライドを作らせるための指示文を作り、装飾部分をPNGでコピーできる。外部と通信しないオフラインのテンプレート解析・プロンプト作成ツール。">
+<style>
+/* VOICE: 事務的で落ち着いた業務ツール。IDEA: スライドに当てる「型紙」。PICTURE: 読み取ったスライドに、使ってよい範囲と避ける範囲を重ねたプレビュー。
+   COLOUR: 氷色の地 + インク + 一点だけのピンク。TYPE: OS標準の日本語ゴシック。LAYOUT: 上から順に 読み込み→型→指示文→仕上げ。 */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--card:light-dark(#ffffff,#0c3141);--ink:light-dark(#06222e,#e3f2f8);--sub:light-dark(#4b6470,#9fbac6);--line:light-dark(#c4dde6,#1f4b5d);--hot:#ff2e7e;--ok:light-dark(#0b8a5f,#3fd49b);--ng:light-dark(#c62e4a,#ff6f8c);--ph:light-dark(#1d63c9,#6fa8ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Hiragino Sans","Yu Gothic UI","Meiryo UI",Meiryo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0 0 10px;text-wrap:balance}h2{font-size:22px;margin:0 0 6px;line-height:1.3}h3{font-size:17px;margin:18px 0 6px}
+p{margin:0 0 10px}.sub{color:var(--sub);font-size:14px}.hide{display:none!important}
+button,.btn{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+input,select,textarea{font:inherit;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:var(--card);color:var(--ink);min-height:44px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:#06222e;color:#e3f2f8}.top .sub{color:#9fbac6}.lock{display:inline-block;margin-top:6px;font-size:14px;border:1px solid #2b5a6b;border-radius:999px;padding:4px 12px}
+.drop{margin-top:20px;border:2px dashed #3d7487;border-radius:16px;padding:24px;display:grid;gap:12px;justify-items:start;background:#0b2f3e}
+.drop.on{border-color:var(--hot)}.drop b{font-size:18px}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#err{color:#ff9ab6;font-weight:600}
+</style>
+<header class="band top"><div class="wrap">
+  <h1>AIスライド指示メーカー</h1>
+  <p>自社のPowerPointテンプレートを読み込むと、帯・ロゴの位置、色、フォント、文字を置ける範囲を読み取り、<b>AIに「自社の型どおり」にスライドを作らせる指示文</b>を作ります。</p>
+  <span class="lock">🔒 ファイルは外部に送信しません（ブラウザの中だけで解析）</span>
+  <div class="drop" id="drop">
+    <b>テンプレートのファイルを入れる</b>
+    <span class="sub">.pptx / .potx（自社のスライドが入ったpptxでもOK）。ここにドラッグするか、ボタンで選んでください。</span>
+    <div class="row"><label class="btn pri" style="display:inline-flex;align-items:center;background:#e3f2f8;color:#06222e">ファイルを選ぶ<input id="file" type="file" accept=".pptx,.potx,.pptm,.potm" hidden></label><button id="demo" style="background:transparent;color:#e3f2f8;border-color:#3d7487">架空のデモテンプレートで試す</button></div>
+    <span id="err"></span>
+  </div>
+  <p class="sub" style="margin-top:14px">使い方：① テンプレートを入れる → ② 装飾の位置・色・置ける範囲を確かめる → ③ 指示文をAIに貼る → ④ できたスライドに自社の装飾を付ける</p>
+</div></header>
+
+<style>
+#main .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(16px,2.5vw,28px);margin-bottom:20px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px}@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.sel{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:12px 0}.sel label{display:grid;gap:4px;font-size:14px;color:var(--sub)}
+.tabs{display:flex;gap:6px;margin:8px 0}.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.stage{position:relative;width:100%;background:#fff;border-radius:6px;box-shadow:0 1px 0 var(--line),0 8px 24px rgba(6,34,46,.15);overflow:hidden}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}.ov{position:absolute;inset:0}
+.bx{position:absolute;border:2px dashed;font-size:12px;line-height:1.2;pointer-events:none}
+.bx span{position:absolute;left:0;top:0;padding:1px 5px;color:#fff;white-space:nowrap}
+.bx.dec{border-color:#e0245e;background:repeating-linear-gradient(45deg,rgba(224,36,94,.16) 0 6px,transparent 6px 12px)}.bx.dec span{background:#e0245e}
+.bx.ph{border-color:#1d63c9}.bx.ph span{background:#1d63c9}
+.bx.safe{border:3px solid #0b8a5f;background:rgba(11,138,95,.12)}.bx.safe span{background:#0b8a5f;top:auto;bottom:0}
+.tog{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;margin:10px 0;color:var(--sub)}.tog label{display:flex;gap:6px;align-items:center}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--sub);font-weight:600;white-space:nowrap}
+.num{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#e0245e;color:#fff;font-size:12px}
+.sw{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;border:1px solid rgba(0,0,0,.2);margin-right:4px}
+.pal{display:grid;gap:6px}.pal label{display:flex;gap:8px;align-items:center;font-size:14px}.pal .sw{width:28px;height:28px}.pal code{font-size:14px;flex:none}.pal span{min-width:0}
+.safe4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.safe4 label{font-size:13px;color:var(--sub);display:grid;gap:2px}.safe4 input{width:100%}
+.warn{color:var(--ng);font-size:14px;font-weight:600}.okc{color:var(--ok);font-size:14px}
+.radio{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:15px}.radio label{display:flex;gap:6px;align-items:center;min-height:36px}
+@media(max-width:600px){.safe4{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:6.5em}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--sub)}}
+</style>
+<main id="main" class="band hide"><div class="wrap">
+
+<section class="card">
+  <h2>① 読み取った「スライドの型」</h2>
+  <p class="sub" id="sum"></p>
+  <div class="sel">
+    <label>スライドマスター<select id="selM"></select></label>
+    <label>表紙に使う型（レイアウト）<select id="selC"></select></label>
+    <label>本文に使う型（レイアウト）<select id="selB"></select></label>
+  </div>
+  <div class="grid2">
+    <div>
+      <div class="tabs" role="tablist"><button role="tab" data-v="body" aria-selected="true">本文スライド</button><button role="tab" data-v="cover" aria-selected="false">表紙</button></div>
+      <div class="stage" id="stage"><canvas id="cv" width="1600" height="900"></canvas><div class="ov" id="ov"></div></div>
+      <div class="tog"><label><input type="checkbox" id="tDec" checked> 避ける範囲（自社の装飾）</label><label><input type="checkbox" id="tPh" checked> 見出しの枠</label><label><input type="checkbox" id="tSafe" checked> 中身を置く範囲</label></div>
+      <h3>中身（本文・図表）を置く範囲</h3>
+      <div class="radio" id="safeMode"><label><input type="radio" name="sm" value="ph"> テンプレートの本文枠に合わせる</label><label><input type="radio" name="sm" value="max"> 装飾を避けた最大の範囲</label><label><input type="radio" name="sm" value="man"> 手動で調整</label></div>
+      <div class="safe4" id="safe4"><label>左から(cm)<input type="number" step="0.1" data-k="x"></label><label>上から(cm)<input type="number" step="0.1" data-k="y"></label><label>幅(cm)<input type="number" step="0.1" data-k="w"></label><label>高さ(cm)<input type="number" step="0.1" data-k="h"></label></div>
+      <p id="safeMsg"></p>
+    </div>
+    <div>
+      <h3 style="margin-top:0">避ける範囲（自社の装飾）</h3>
+      <table class="stack"><thead><tr><th>#</th><th>場所</th><th>中身</th><th>色</th></tr></thead><tbody id="decT"></tbody></table>
+      <h3>使ってよい色（指示文に入れる色にチェック）</h3>
+      <div class="pal" id="pal"></div>
+      <h3>文字</h3>
+      <table><tbody id="fontT"></tbody></table>
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>② AIへの指示文をつくる</h2>
+  <p class="sub">内容を書いて「指示文をコピー」→ ChatGPT・Claude・Copilotなどに貼り付けます。AIには座標・色・フォント名だけが渡り、テンプレートのファイルや画像は渡りません。</p>
+  <div class="sel">
+    <label>テーマ（タイトル）<input id="topic" placeholder="例：2027年度 上期の営業施策"></label>
+    <label>枚数（表紙を含む）<input id="count" type="number" min="1" max="40" value="6"></label>
+  </div>
+  <label class="sub" style="display:grid;gap:4px">材料・要点（箇条書きや貼り付けでOK）<textarea id="mat" rows="5" placeholder="例：&#10;・上期の売上は計画比103%&#10;・新規開拓は目標未達（18社／25社）&#10;・下期は既存顧客の深耕に重点"></textarea></label>
+  <h3>AIに出してもらう形</h3>
+  <div class="radio" id="fmt"><label><input type="radio" name="fmt" value="pptx" checked> PowerPointファイル（.pptx）</label><label><input type="radio" name="fmt" value="code"> python-pptxのコード（自分のPCで実行）</label><label><input type="radio" name="fmt" value="outline"> まず構成案だけ（文章）</label></div>
+  <div class="tog"><label><input type="checkbox" id="r1" checked> 1枚に1メッセージ</label><label><input type="checkbox" id="r2" checked> 本文は14pt以上</label><label><input type="checkbox" id="r3" checked> 最後にはみ出しを自分で確認させる</label></div>
+  <textarea id="out" rows="16" readonly style="width:100%;font-size:14px;line-height:1.5"></textarea>
+  <div class="row" style="margin-top:10px"><button class="pri" id="cpy">指示文をコピー</button><button id="cpyJ">型のデータ（JSON）をコピー</button><span id="cpyMsg" class="okc"></span></div>
+</section>
+
+<section class="card">
+  <h2>③ AIが作ったスライドを自社フォーマットに仕上げる</h2>
+  <div class="grid2">
+    <div>
+      <h3 style="margin-top:0">方法A：自社テンプレートに取り込む（Windows版PowerPoint・おすすめ）</h3>
+      <ol>
+        <li>自社テンプレートを開く</li>
+        <li>ホーム →「新しいスライド」の▼ →「スライドの再利用」</li>
+        <li>AIが作ったpptxを選び、<b>「元の書式を保持する」のチェックを外して</b>すべて挿入</li>
+        <li>表紙は「<span class="lc"></span>」、本文スライドは装飾だけが出るレイアウト（例：「白紙」）に変更</li>
+      </ol>
+      <h3>方法B：装飾の画像をスライドマスターに貼る</h3>
+      <ol>
+        <li>下のボタンで装飾の画像をコピー</li>
+        <li>AIのpptxで 表示 →「スライドマスター」→ 一番上のマスターを選んで貼り付け</li>
+        <li>図の位置を 0cm・0cm、大きさをスライドと同じ（<span class="sz"></span>）にして「最背面へ移動」</li>
+        <li>表紙は1枚目のスライドに表紙の画像を貼り、最背面へ</li>
+      </ol>
+      <p class="sub">方法Bは画像なので、テンプレートが改訂されたら貼り直しが必要です。</p>
+    </div>
+    <div>
+      <h3 style="margin-top:0">装飾の画像（スライドと同じ比率のPNG）</h3>
+      <div class="tog"><label><input type="checkbox" id="pBg" checked> 背景色も含める</label></div>
+      <div class="row"><button class="pri" data-png="body" data-act="copy">本文の装飾をコピー</button><button data-png="body" data-act="save">PNG保存</button></div>
+      <div class="row" style="margin-top:8px"><button class="pri" data-png="cover" data-act="copy">表紙の装飾をコピー</button><button data-png="cover" data-act="save">PNG保存</button></div>
+      <p id="pngMsg" class="okc"></p>
+      <img id="pngImg" class="hide" alt="装飾の画像（右クリックでコピー・保存）" style="width:100%;border:1px solid var(--line);border-radius:6px;background:#fff">
+    </div>
+  </div>
+</section>
+
+<style>.pro{border:2px solid var(--hot)!important}.pro ul{margin:8px 0 0;padding-left:1.2em}.tag{display:inline-block;background:var(--hot);color:#fff;border-radius:6px;padding:2px 10px;font-size:13px;margin-left:8px;vertical-align:3px}</style>
+<section class="card pro">
+  <h2>🔒 高機能版<span class="tag">準備中</span></h2>
+  <ul>
+    <li><b>マスター自動合成</b>：AIが作ったpptxと自社テンプレートを入れるだけで、自社のスライドマスターに差し替えたpptxを書き出し（貼り付け作業なし）</li>
+    <li><b>はみ出しチェック</b>：AIのpptxを読み込み、避ける範囲に重なった図形・文字を一覧で表示</li>
+    <li><b>レイアウト別の指示文パック</b>：2列比較・表・グラフ・工程図など、型ごとの指示文をまとめて出力</li>
+  </ul>
+</section>
+
+<p class="sub">読み取れないもの：EMF/WMF形式の画像（ロゴに多い）は位置だけ表示します。SmartArt・グラフの中身、アニメーションは対象外です。色や範囲は自動判定の目安なので、プレビューで確かめてから使ってください。</p>
+</div></main>
+
+<style>footer{padding:24px max(5vw,16px) 40px;font-size:13px;color:var(--sub)}</style>
+<footer><div class="wrap">AIスライド指示メーカー ／ 個人・社内での利用は無料です。テンプレートの扱いは各社のルールに従ってください。</div></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const CM=360000, f2=v=>(v/CM).toFixed(2), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- ZIP（ブラウザ標準の展開機能だけで読む） ---------- */
+async function openZip(buf){
+  const dv=new DataView(buf),u8=new Uint8Array(buf),dec=new TextDecoder();let e=-1;
+  for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-65600);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}
+  if(e<0)throw new Error('ZIP形式ではありません');
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const ent={};
+  for(let k=0;k<n;k++){if(dv.getUint32(p,true)!==0x02014b50)break;
+    const nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true);
+    ent[dec.decode(u8.subarray(p+46,p+46+nl))]={m:dv.getUint16(p+10,true),cs:dv.getUint32(p+20,true),off:dv.getUint32(p+42,true)};p+=46+nl+xl+cl}
+  const bytes=async name=>{const x=ent[name];if(!x)return null;const s=x.off+30+dv.getUint16(x.off+26,true)+dv.getUint16(x.off+28,true);const raw=u8.slice(s,s+x.cs);
+    if(x.m===0)return raw;return new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())};
+  return{bytes,text:async n=>{const b=await bytes(n);return b?dec.decode(b):null}};
+}
+/* ---------- XML ---------- */
+const xml=t=>new DOMParser().parseFromString(t,'application/xml').documentElement;
+const kids=(el,n)=>el?[...el.children].filter(c=>c.localName===n):[], kid=(el,n)=>kids(el,n)[0]||null;
+const pth=(el,...ns)=>{for(const n of ns){el=kid(el,n);if(!el)return null}return el};
+const rA=(el,l)=>el?[...el.attributes].find(a=>a.localName===l&&(a.namespaceURI||'').includes('relationships'))?.value:null;
+const num=(el,a,d=0)=>el&&el.getAttribute(a)!=null?+el.getAttribute(a):d;
+const dirOf=p=>p.slice(0,p.lastIndexOf('/')+1);
+const resolveP=(b,t)=>{if(t.startsWith('/'))return t.slice(1);const o=[];for(const s of (dirOf(b)+t).split('/')){if(s==='..')o.pop();else if(s!=='.')o.push(s)}return o.join('/')};
+async function rels(z,part){const t=await z.text(dirOf(part)+'_rels/'+part.slice(part.lastIndexOf('/')+1)+'.rels');const m={};if(!t)return m;
+  for(const r of kids(xml(t),'Relationship'))m[r.getAttribute('Id')]={type:r.getAttribute('Type')||'',target:r.getAttribute('TargetMode')==='External'?null:resolveP(part,r.getAttribute('Target'))};return m}
+
+/* ---------- 色 ---------- */
+const h2r=h=>{h=(h||'000000').replace('#','');return[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)||0)};
+const r2h=(r,g,b)=>'#'+[r,g,b].map(v=>Math.max(0,Math.min(255,Math.round(v))).toString(16).padStart(2,'0')).join('').toUpperCase();
+function r2l(r,g,b){r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2;let h=0,s=0;if(mx!==mn){const d=mx-mn;s=l>.5?d/(2-mx-mn):d/(mx+mn);h=mx===r?(g-b)/d+(g<b?6:0):mx===g?(b-r)/d+2:(r-g)/d+4;h/=6}return[h,s,l]}
+function l2r(h,s,l){if(!s)return[l*255,l*255,l*255];const q=l<.5?l*(1+s):l+s-l*s,p=2*l-q,f=t=>{t=(t+1)%1;return 255*(t<1/6?p+(q-p)*6*t:t<.5?q:t<2/3?p+(q-p)*(2/3-t)*6:p)};return[f(h+1/3),f(h),f(h-1/3)]}
+const cd=(a,b)=>{const x=typeof a==='string'?h2r(a):a,y=typeof b==='string'?h2r(b):b;return Math.hypot(x[0]-y[0],x[1]-y[1],x[2]-y[2])};
+const lum=h=>{const[r,g,b]=h2r(h);return(.299*r+.587*g+.114*b)/255};
+const neutral=h=>{const[,s,l]=r2l(...h2r(h));return s<.12||l>.94||l<.07};
+const PRST={black:'000000',white:'FFFFFF',red:'FF0000',blue:'0000FF',green:'008000',gray:'808080',yellow:'FFFF00'};
+function color(par,ctx){if(!par)return null;let c=null,el=null;
+  for(const ch of par.children){const n=ch.localName;
+    if(n==='srgbClr')c=h2r(ch.getAttribute('val'));
+    else if(n==='sysClr')c=h2r(ch.getAttribute('lastClr')||(ch.getAttribute('val')==='window'?'FFFFFF':'000000'));
+    else if(n==='prstClr')c=h2r(PRST[ch.getAttribute('val')]||'000000');
+    else if(n==='scrgbClr')c=['r','g','b'].map(k=>num(ch,k)/100000*255);
+    else if(n==='schemeClr'){let v=ch.getAttribute('val');if(v==='phClr'){if(!ctx.phClr)return null;c=h2r(ctx.phClr)}else{v=ctx.clrMap?.[v]||v;c=h2r(ctx.theme.colors[v]||'#000000')}}
+    if(c){el=ch;break}}
+  if(!c)return null;let a=1;
+  for(const m of el.children){const v=num(m,'val');let[h,s,l]=r2l(...c);
+    switch(m.localName){case'lumMod':c=l2r(h,s,l*v/1e5);break;case'lumOff':c=l2r(h,s,Math.min(1,l+v/1e5));break;case'satMod':c=l2r(h,Math.min(1,s*v/1e5),l);break;
+      case'tint':c=c.map(x=>x+(255-x)*(1-v/1e5));break;case'shade':c=c.map(x=>x*v/1e5);break;case'alpha':a=v/1e5;break}}
+  return{hex:r2h(...c),a}}
+function fillOf(ch,ctx){switch(ch?.localName){
+  case'noFill':return null;case'solidFill':{const c=color(ch,ctx);return c?{t:'solid',c}:null}
+  case'gradFill':{const st=kids(kid(ch,'gsLst'),'gs').map(g=>({p:num(g,'pos')/1e5,c:color(g,ctx)})).filter(s=>s.c).sort((a,b)=>a.p-b.p);const lin=kid(ch,'lin');return st.length?{t:'grad',st,ang:lin?num(lin,'ang')/6e4:90,radial:!!kid(ch,'path')}:null}
+  case'blipFill':return{t:'img',rid:rA(kid(ch,'blip'),'embed'),crop:crop(ch)};
+  case'pattFill':{const c=color(kid(ch,'fgClr'),ctx);return c?{t:'solid',c}:null}}return undefined}
+function fill(par,ctx){if(!par)return undefined;for(const ch of par.children){const f=fillOf(ch,ctx);if(f!==undefined)return f}return undefined}
+function crop(bf){const s=kid(bf,'srcRect');return s?{l:num(s,'l')/1e5,t:num(s,'t')/1e5,r:num(s,'r')/1e5,b:num(s,'b')/1e5}:null}
+function line(spPr,el,ctx,isPic){const ln=kid(spPr,'ln');if(ln){if(kid(ln,'noFill'))return null;const sf=kid(ln,'solidFill');if(sf){const c=color(sf,ctx);return c?{c,w:num(ln,'w',12700)}:null}if(kid(ln,'gradFill'))return null}
+  if(isPic)return null;const r=pth(el,'style','lnRef');return r&&num(r,'idx')>0?{c:color(r,ctx),w:12700}:null}
+function text(tx,ctx){if(!tx)return null;const ds=pth(tx,'lstStyle','lvl1pPr','defRPr');const ps=[];
+  for(const p of kids(tx,'p')){let s='',sz=null,c=null,b=false;const al=pth(p,'pPr')?.getAttribute('algn')||'l';
+    for(const r of p.children){if(r.localName==='r'||r.localName==='fld'){s+=kid(r,'t')?.textContent||'';const rp=kid(r,'rPr');if(rp){if(sz==null&&rp.getAttribute('sz'))sz=num(rp,'sz')/100;if(!c&&kid(rp,'solidFill'))c=color(kid(rp,'solidFill'),ctx);if(rp.getAttribute('b')==='1')b=true}}else if(r.localName==='br')s+='\n'}
+    ps.push({s,sz:sz??(ds?.getAttribute('sz')?num(ds,'sz')/100:18),c,al,b})}
+  return ps.some(p=>p.s.trim())?{ps,anc:kid(tx,'bodyPr')?.getAttribute('anchor')||'t'}:null}
+function defStyle(d,ctx){if(!d)return{};const sf=kid(d,'solidFill');return{sz:d.getAttribute('sz')?num(d,'sz')/100:null,c:sf?color(sf,ctx):null}}
+
+/* ---------- 図形ツリー ---------- */
+const ID={sx:1,sy:1,tx:0,ty:0};
+function walk(tree,xf,out,ctx){if(!tree)return;
+  for(const ch of tree.children){const n=ch.localName;
+    if(n==='sp'||n==='pic'||n==='cxnSp'){
+      const nv=kid(ch,{sp:'nvSpPr',pic:'nvPicPr',cxnSp:'nvCxnSpPr'}[n]),cnv=kid(nv,'cNvPr'),ph=pth(nv,'nvPr','ph');
+      if(cnv?.getAttribute('hidden')==='1')continue;
+      const sp=kid(ch,'spPr'),x=kid(sp,'xfrm'),o=kid(x,'off'),e=kid(x,'ext');
+      const el={kind:n==='pic'?'pic':n==='cxnSp'?'line':'sp',name:cnv?.getAttribute('name')||'',rect:o&&e?{x:xf.tx+num(o,'x')*xf.sx,y:xf.ty+num(o,'y')*xf.sy,w:num(e,'cx')*xf.sx,h:num(e,'cy')*xf.sy}:null,
+        rot:num(x,'rot')/6e4,fh:x?.getAttribute('flipH')==='1',fv:x?.getAttribute('flipV')==='1',geom:kid(sp,'prstGeom')?.getAttribute('prst')||(kid(sp,'custGeom')?'cust':'rect')};
+      if(ph){el.ph={type:ph.getAttribute('type')||'obj',idx:ph.getAttribute('idx')||'0'};el.phs=defStyle(pth(ch,'txBody','lstStyle','lvl1pPr','defRPr'),ctx)}
+      if(/^(line|straightConnector|bentConnector|curvedConnector)/.test(el.geom))el.kind='line';
+      if(n==='pic'){const bf=kid(ch,'blipFill');el.rid=rA(kid(bf,'blip'),'embed');el.crop=crop(bf)}
+      else{let f=fill(sp,ctx);if(f===undefined){const r=pth(ch,'style','fillRef');f=r&&num(r,'idx')>0?{t:'solid',c:color(r,ctx)}:null}
+        if(f&&f.t==='img'){el.kind='pic';el.rid=f.rid;el.crop=f.crop;f=null}el.fill=f&&(f.c||f.st)?f:null}
+      el.ln=line(sp,ch,ctx,n==='pic');if(n==='sp')el.tx=text(kid(ch,'txBody'),ctx);out.push(el)}
+    else if(n==='grpSp'){const g=pth(ch,'grpSpPr','xfrm');let nx=xf;
+      if(g){const o=kid(g,'off'),e=kid(g,'ext'),co=kid(g,'chOff'),ce=kid(g,'chExt');if(o&&e&&co&&ce){const sx=num(ce,'cx')?num(e,'cx')/num(ce,'cx'):1,sy=num(ce,'cy')?num(e,'cy')/num(ce,'cy'):1;
+        nx={sx:xf.sx*sx,sy:xf.sy*sy,tx:xf.tx+xf.sx*(num(o,'x')-num(co,'x')*sx),ty:xf.ty+xf.sy*(num(o,'y')-num(co,'y')*sy)}}}
+      walk(ch,nx,out,ctx)}
+    else if(n==='graphicFrame'){const x=kid(ch,'xfrm'),o=kid(x,'off'),e=kid(x,'ext');if(o&&e)out.push({kind:'frame',name:'表・グラフ',rect:{x:xf.tx+num(o,'x')*xf.sx,y:xf.ty+num(o,'y')*xf.sy,w:num(e,'cx')*xf.sx,h:num(e,'cy')*xf.sy}})}
+    else if(n==='AlternateContent')walk(kid(ch,'Fallback')||kid(ch,'Choice'),xf,out,ctx)}}
+function bgOf(cSld,ctx){const bg=kid(cSld,'bg');if(!bg)return null;const pr=kid(bg,'bgPr');if(pr)return fill(pr,ctx)||null;
+  const r=kid(bg,'bgRef');if(!r)return null;const c=color(r,ctx),i=num(r,'idx'),st=ctx.theme.bgFills[i-1001];
+  if(st&&c){const f=fillOf(st,{...ctx,phClr:c.hex});if(f&&f.t!=='img')return f}return c?{t:'solid',c}:null}
+function theme(th){const colors={dk1:'#000000',lt1:'#FFFFFF',dk2:'#44546A',lt2:'#E7E6E6',accent1:'#4472C4',accent2:'#ED7D31',accent3:'#A5A5A5',accent4:'#FFC000',accent5:'#5B9BD5',accent6:'#70AD47',hlink:'#0563C1',folHlink:'#954F72'};
+  const fonts={major:{latin:'',ea:''},minor:{latin:'',ea:''}};let name='',bgFills=[];
+  if(th){name=th.getAttribute('name')||'';const te=kid(th,'themeElements');
+    for(const c of kid(te,'clrScheme')?.children||[]){const v=color(c,{theme:{colors:{}}});if(v)colors[c.localName]=v.hex}
+    for(const k of['major','minor']){const f=pth(te,'fontScheme',k+'Font');if(f)fonts[k]={latin:kid(f,'latin')?.getAttribute('typeface')||'',ea:kid(f,'ea')?.getAttribute('typeface')||kids(f,'font').find(x=>x.getAttribute('script')==='Jpan')?.getAttribute('typeface')||''}}
+    bgFills=[...(pth(te,'fmtScheme','bgFillStyleLst')?.children||[])]}
+  return{name,colors,fonts,bgFills}}
+
+/* ---------- pptx全体 ---------- */
+const MIME={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',bmp:'image/bmp',svg:'image/svg+xml',webp:'image/webp'};
+async function parsePptx(buf,fileName){
+  const z=await openZip(buf),pt=await z.text('ppt/presentation.xml');if(!pt)throw new Error('PowerPointのファイルではないようです（.pptx / .potx を入れてください）');
+  const pr=xml(pt),sz=kid(pr,'sldSz'),prel=await rels(z,'ppt/presentation.xml'),cache={};
+  const media=async(rid,rm)=>{const t=rm[rid]?.target;if(!t)return null;if(cache[t])return cache[t];const ext=t.split('.').pop().toLowerCase(),b=await z.bytes(t);
+    return cache[t]={path:t,ext,ok:!!(MIME[ext]&&b),url:MIME[ext]&&b?URL.createObjectURL(new Blob([b],{type:MIME[ext]})):null}};
+  const att=async(els,rm)=>{for(const e of els)if(e.rid)e.img=await media(e.rid,rm)};
+  const attBg=async(bg,rm)=>{if(bg&&bg.t==='img')bg.img=await media(bg.rid,rm);return bg};
+  const masters=[];
+  for(const mid of kids(kid(pr,'sldMasterIdLst'),'sldMasterId').map(m=>rA(m,'id'))){
+    const mp=prel[mid]?.target;if(!mp)continue;const mx=xml(await z.text(mp)),mr=await rels(z,mp);
+    const tp=Object.values(mr).find(r=>r.type.endsWith('/theme'))?.target,th=theme(tp?xml(await z.text(tp)):null);
+    const clrMap={};for(const a of kid(mx,'clrMap')?.attributes||[])clrMap[a.name]=a.value;
+    const ctx={theme:th,clrMap},cs=kid(mx,'cSld'),els=[];walk(kid(cs,'spTree'),ID,els,ctx);await att(els,mr);
+    const ts=kid(mx,'txStyles');
+    const M={name:cs.getAttribute('name')||'マスター'+(masters.length+1),theme:th,clrMap,bg:await attBg(bgOf(cs,ctx),mr),els,
+      ts:{title:defStyle(pth(ts,'titleStyle','lvl1pPr','defRPr'),ctx),body:defStyle(pth(ts,'bodyStyle','lvl1pPr','defRPr'),ctx)},lays:[]};
+    for(const lid of kids(kid(mx,'sldLayoutIdLst'),'sldLayoutId').map(l=>rA(l,'id'))){
+      const lp=mr[lid]?.target;if(!lp)continue;const lx=xml(await z.text(lp)),lr=await rels(z,lp),lc=kid(lx,'cSld'),le=[];
+      walk(kid(lc,'spTree'),ID,le,ctx);await att(le,lr);
+      M.lays.push({name:lc.getAttribute('name')||'レイアウト',type:lx.getAttribute('type')||'cust',show:lx.getAttribute('showMasterSp')!=='0',bg:await attBg(bgOf(lc,ctx),lr),els:le})}
+    masters.push(M)}
+  if(!masters.length)throw new Error('スライドマスターが見つかりませんでした');
+  return{fileName,W:num(sz,'cx',12192000),H:num(sz,'cy',6858000),masters}}
+
+/* ---------- 画像の解析（色・グラデーション・装飾のある場所） ---------- */
+const imgs={},ana={};
+const loadImg=u=>imgs[u]||(imgs[u]=new Promise((ok,ng)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=ng;i.src=u}));
+function grad(d,GW,b,mk){const res=[];for(const dir of['h','v']){const N=8,av=[];
+  for(let k=0;k<N;k++){let s=[0,0,0],n=0;for(let y=b.y0;y<=b.y1;y++)for(let x=b.x0;x<=b.x1;x++){const t=dir==='h'?(x-b.x0)/(b.x1-b.x0+1):(y-b.y0)/(b.y1-b.y0+1);if(t<k/N||t>=(k+1)/N)continue;const i=y*GW+x;if(!mk(i))continue;s[0]+=d[i*4];s[1]+=d[i*4+1];s[2]+=d[i*4+2];n++}if(n)av.push(s.map(v=>v/n))}
+  if(av.length<4)continue;let st=0;for(let k=1;k<av.length;k++)st=Math.max(st,cd(av[k],av[k-1]));const tot=cd(av[0],av[av.length-1]);
+  if(tot>40&&st<tot*.6)res.push({dir,from:r2h(...av[0]),to:r2h(...av[av.length-1]),tot})}
+  return res.sort((a,b)=>b.tot-a.tot)[0]||null}
+async function analyze(url){if(ana[url])return ana[url];return ana[url]=(async()=>{
+  const im=await loadImg(url),nw=im.naturalWidth||300,nh=im.naturalHeight||150,GW=nw>=nh?320:Math.max(8,Math.round(320*nw/nh)),GH=nw>=nh?Math.max(8,Math.round(320*nh/nw)):320;
+  const c=document.createElement('canvas');c.width=GW;c.height=GH;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,GW,GH);
+  const d=x.getImageData(0,0,GW,GH).data,N=GW*GH,hist={};let tr=0,op=0;
+  for(let i=0;i<N;i++){const a=d[i*4+3];if(a<40){tr++;continue}op++;const k=(d[i*4]>>4)+'-'+(d[i*4+1]>>4)+'-'+(d[i*4+2]>>4);const h=hist[k]||(hist[k]={n:0,s:[0,0,0]});h.n++;h.s[0]+=d[i*4];h.s[1]+=d[i*4+1];h.s[2]+=d[i*4+2]}
+  const top=[];for(const h of Object.values(hist).sort((a,b)=>b.n-a.n)){const c=h.s.map(v=>v/h.n),m=top.find(t=>cd(t.c,c)<40);if(m)m.n+=h.n;else top.push({c,n:h.n})}
+  top.sort((a,b)=>b.n-a.n);const colors=top.filter(t=>t.n/Math.max(1,op)>=.04).slice(0,4).map(t=>({hex:r2h(...t.c),share:t.n/op}));
+  const base=tr>(top[0]?.n||0)?null:top[0]?.c,mk=base?i=>d[i*4+3]>=40&&cd([d[i*4],d[i*4+1],d[i*4+2]],base)>40:i=>d[i*4+3]>=40;
+  const mask=new Uint8Array(N);for(let i=0;i<N;i++)mask[i]=mk(i)?1:0;
+  const dil=new Uint8Array(N);for(let y=0;y<GH;y++)for(let x=0;x<GW;x++)if(mask[y*GW+x])for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<GW&&Y<GH)dil[Y*GW+X]=1}
+  const seen=new Uint8Array(N),comps=[];
+  for(let i=0;i<N;i++){if(!dil[i]||seen[i])continue;const st=[i];seen[i]=1;const b={x0:GW,y0:GH,x1:-1,y1:-1,n:0,h:{}};
+    while(st.length){const j=st.pop(),x=j%GW,y=(j/GW)|0;if(mask[j]){b.n++;b.x0=Math.min(b.x0,x);b.y0=Math.min(b.y0,y);b.x1=Math.max(b.x1,x);b.y1=Math.max(b.y1,y);const q=(d[j*4]>>4)+'-'+(d[j*4+1]>>4)+'-'+(d[j*4+2]>>4),hb=b.h[q]||(b.h[q]={n:0,s:[0,0,0]});hb.n++;hb.s[0]+=d[j*4];hb.s[1]+=d[j*4+1];hb.s[2]+=d[j*4+2]}
+      for(const k of[x>0?j-1:-1,x<GW-1?j+1:-1,j-GW,j+GW])if(k>=0&&k<N&&dil[k]&&!seen[k]){seen[k]=1;st.push(k)}}
+    if(b.n>=6)comps.push(b)}
+  const fullG=grad(d,GW,{x0:0,y0:0,x1:GW-1,y1:GH-1},i=>d[i*4+3]>=200);
+  return{GW,GH,op:op/N,colors,base:base?r2h(...base):null,grad:fullG,
+    comps:comps.sort((a,b)=>b.n-a.n).slice(0,12).map(b=>({fx:b.x0/GW,fy:b.y0/GH,fw:(b.x1-b.x0+1)/GW,fh:(b.y1-b.y0+1)/GH,cell:b.n/N,color:(t=>r2h(...t.s.map(v=>v/t.n)))(Object.values(b.h).sort((x,y)=>y.n*(base?cd(y.s.map(v=>v/y.n),base):1)-x.n*(base?cd(x.s.map(v=>v/x.n),base):1))[0]),grad:grad(d,GW,b,i=>mask[i])}))}})()}
+
+/* ---------- 型の組み立て ---------- */
+const role=t=>t==='ctrTitle'||t==='title'?'title':t==='subTitle'?'sub':(t==='body'||t==='obj')?'body':t;
+const PHJ={dt:'日付の枠',ftr:'フッターの枠',sldNum:'ページ番号の枠'};
+function where(r,W,H){const cx=(r.x+r.w/2)/W,cy=(r.y+r.h/2)/H,fw=r.w/W,fh=r.h/H;
+  if(fw>.8)return cy<.33?'上端の横帯':cy>.67?'下端の横帯':'中央の横帯';if(fh>.8)return cx<.33?'左端の縦帯':cx>.67?'右端の縦帯':'中央の縦帯';
+  const v=cy<.33?'上':cy>.67?'下':'',h=cx<.33?'左':cx>.67?'右':'';return h&&v?h+v:h?h+'側':v?v+'中央':'中央'}
+function gtxt(g){return g?`${g.dir==='h'?'左':'上'} ${g.from} → ${g.dir==='h'?'右':'下'} ${g.to} のグラデーション`:''}
+async function build(mi,li){
+  const m=S.model.masters[mi],L=m.lays[li],W=S.model.W,H=S.model.H,mph={};
+  for(const e of m.els)if(e.ph){const r=role(e.ph.type),k=r==='sub'?'body':r;if(!mph[k])mph[k]=e}
+  const ph={};for(const e of L.els)if(e.ph){const r=role(e.ph.type),src=mph[r==='sub'?'body':r];const rect=e.rect||src?.rect;if(!rect)continue;
+    const st={sz:e.phs?.sz||src?.phs?.sz||(r==='title'?m.ts.title.sz:m.ts.body.sz),c:e.phs?.c||src?.phs?.c||(r==='title'?m.ts.title.c:m.ts.body.c)};
+    if(!ph[r]||rect.w*rect.h>ph[r].rect.w*ph[r].rect.h)ph[r]={rect,st}}
+  const list=(L.show?m.els.map(e=>({...e,src:'マスター'})):[]).concat(L.els.map(e=>({...e,src:'レイアウト'}))).filter(e=>!e.ph&&e.rect);
+  const items=[];let bgc=null;const bg=L.bg||m.bg;
+  const addImgComps=(a,r,src)=>{if(a.base)bgc=a.base;for(const c of a.comps){if(c.cell<.0008)continue;items.push({rect:{x:r.x+c.fx*r.w,y:r.y+c.fy*r.h,w:c.fw*r.w,h:c.fh*r.h},what:'画像の中の装飾',src,color:c.grad?null:c.color,grad:c.grad,area:c.cell*r.w*r.h})}};
+  if(bg){if(bg.t==='solid')bgc=bg.c.hex;else if(bg.t==='grad')bgc=bg.st[0].c.hex;else if(bg.t==='img'&&bg.img?.ok){try{addImgComps(await analyze(bg.img.url),{x:0,y:0,w:W,h:H},'背景の画像')}catch(e){}}}
+  for(const e of list){const r=e.rect,ar=r.w*r.h/(W*H);
+    if(e.kind==='pic'){if(!e.img?.ok){items.push({rect:r,what:`画像（${(e.img?.ext||'?').toUpperCase()}形式・色は読めません）`,src:e.src,area:r.w*r.h});continue}
+      let a;try{a=await analyze(e.img.url)}catch(x){continue}
+      if(ar>.3)addImgComps(a,r,e.src+'の画像');else items.push({rect:r,what:'画像'+(/logo|ロゴ/i.test(e.name)?'（ロゴ）':''),src:e.src,colors:a.colors,grad:a.grad,color:a.grad?null:a.colors[0]?.hex,area:r.w*r.h})}
+    else if(e.kind==='line')items.push({rect:r,what:'線',src:e.src,color:e.ln?.c?.hex,area:r.w*r.h})
+    else if(e.kind==='frame')items.push({rect:r,what:'表・グラフ',src:e.src,area:r.w*r.h})
+    else{if(!e.fill&&!e.ln&&!e.tx)continue;
+      if(ar>.85&&!e.tx){if(e.fill)bgc=e.fill.t==='solid'?e.fill.c.hex:e.fill.st[0].c.hex;continue}
+      const g=e.fill?.t==='grad'?{dir:Math.abs(Math.cos(e.fill.ang*Math.PI/180))>.5?'h':'v',from:e.fill.st[0].c.hex,to:e.fill.st.at(-1).c.hex}:null;
+      items.push({rect:r,what:e.tx&&!e.fill?`文字「${e.tx.ps.map(p=>p.s).join(' ').trim().slice(0,24)}」`:'図形'+(e.tx?`（文字「${e.tx.ps.map(p=>p.s).join(' ').trim().slice(0,16)}」入り）`:''),src:e.src,color:e.fill?.t==='solid'?e.fill.c.hex:e.ln?.c?.hex||(e.tx?.ps[0]?.c?.hex)||null,grad:g,area:r.w*r.h})}}
+  for(const t of['dt','ftr','sldNum'])if(ph[t])items.push({rect:ph[t].rect,what:PHJ[t],src:'入力枠',area:0,ph:1});
+  items.forEach(it=>it.where=where(it.rect,W,H));
+  return{m,L,ph,items,bgc:bgc||'#FFFFFF',list,bg}}
+
+/* ---------- 中身を置く範囲 ---------- */
+const inter=(a,b)=>Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
+function maxArea(v,withTitle){const W=S.model.W,H=S.model.H,pad=.2*CM;let r={x:W*.04,y:H*.05,w:W*.92,h:H*.9};
+  const obs=v.items.map(i=>i.rect).concat(withTitle&&v.ph.title?[v.ph.title.rect]:[]).filter(o=>o.w*o.h<W*H*.85);
+  for(let it=0;it<40;it++){const o=obs.find(o=>inter(r,o)>W*H*1e-4);if(!o)break;
+    const c=[{...r,y:o.y+o.h+pad,h:r.y+r.h-(o.y+o.h+pad)},{...r,h:o.y-pad-r.y},{...r,x:o.x+o.w+pad,w:r.x+r.w-(o.x+o.w+pad)},{...r,w:o.x-pad-r.x}].filter(q=>q.w>0&&q.h>0).sort((a,b)=>b.w*b.h-a.w*a.h);
+    if(!c.length)break;r=c[0]}
+  return r}
+function safe(k){const v=S.v[k],md=S.mode[k];if(md==='man'&&S.man[k])return S.man[k];
+  if(md==='ph'&&k==='body'&&v.ph.body)return v.ph.body.rect;return maxArea(v,k==='body')}
+
+/* ---------- 描画 ---------- */
+const rgba=c=>{const[r,g,b]=h2r(c.hex);return`rgba(${r},${g},${b},${c.a??1})`};
+function paintFill(x,f,w,h){if(!f)return false;
+  if(f.t==='solid')x.fillStyle=rgba(f.c);
+  else if(f.t==='grad'){let g;if(f.radial)g=x.createRadialGradient(0,0,0,0,0,Math.hypot(w,h)/2);else{const a=f.ang*Math.PI/180,L=(Math.abs(w*Math.cos(a))+Math.abs(h*Math.sin(a)))/2;g=x.createLinearGradient(-Math.cos(a)*L,-Math.sin(a)*L,Math.cos(a)*L,Math.sin(a)*L)}
+    f.st.forEach(s=>g.addColorStop(Math.min(1,Math.max(0,s.p)),rgba(s.c)));x.fillStyle=g}else return false;return true}
+async function drawImg(x,img,cr,w,h){if(!img?.ok){x.fillStyle='#d9dee2';x.fillRect(-w/2,-h/2,w,h);return}
+  try{const im=await loadImg(img.url),nw=im.naturalWidth||w,nh=im.naturalHeight||h;
+    if(cr){const sx=cr.l*nw,sy=cr.t*nh,sw=nw*(1-cr.l-cr.r),sh=nh*(1-cr.t-cr.b);x.drawImage(im,sx,sy,sw,sh,-w/2,-h/2,w,h)}else x.drawImage(im,-w/2,-h/2,w,h)}catch(e){}}
+async function paint(cv,v,withBg){const W=S.model.W,s=cv.width/W,x=cv.getContext('2d'),th=v.m.theme.fonts;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,cv.width,cv.height);
+  if(withBg){x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);const b=v.bg;if(b){x.save();x.translate(cv.width/2,cv.height/2);if(b.t==='img')await drawImg(x,b.img,b.crop,cv.width,cv.height);else if(paintFill(x,b,cv.width,cv.height))x.fillRect(-cv.width/2,-cv.height/2,cv.width,cv.height);x.restore()}}
+  for(const e of v.list){const r=e.rect,w=r.w*s,h=r.h*s;x.save();x.translate((r.x+r.w/2)*s,(r.y+r.h/2)*s);if(e.rot)x.rotate(e.rot*Math.PI/180);x.scale(e.fh?-1:1,e.fv?-1:1);
+    if(e.kind==='pic')await drawImg(x,e.img,e.crop,w,h);
+    else if(e.kind==='line'){if(e.ln){x.strokeStyle=rgba(e.ln.c);x.lineWidth=Math.max(1,e.ln.w*s);x.beginPath();x.moveTo(-w/2,-h/2);x.lineTo(w/2,h/2);x.stroke()}}
+    else if(e.kind==='sp'){x.beginPath();if(e.geom==='ellipse')x.ellipse(0,0,Math.abs(w/2),Math.abs(h/2),0,0,Math.PI*2);else if(e.geom==='roundRect'&&x.roundRect)x.roundRect(-w/2,-h/2,w,h,Math.min(Math.abs(w),Math.abs(h))*.1667);
+      else if(e.geom==='triangle'){x.moveTo(0,-h/2);x.lineTo(w/2,h/2);x.lineTo(-w/2,h/2);x.closePath()}else if(e.geom==='rtTriangle'){x.moveTo(-w/2,-h/2);x.lineTo(w/2,h/2);x.lineTo(-w/2,h/2);x.closePath()}else x.rect(-w/2,-h/2,w,h);
+      if(paintFill(x,e.fill,w,h))x.fill();if(e.ln){x.strokeStyle=rgba(e.ln.c);x.lineWidth=Math.max(1,e.ln.w*s);x.stroke()}
+      if(e.tx){x.scale(e.fh?-1:1,e.fv?-1:1);const lines=[];e.tx.ps.forEach(p=>p.s.split('\n').forEach(t=>lines.push({...p,s:t})));
+        const lh=lines.map(l=>l.sz*12700*s*1.2),tot=lh.reduce((a,b)=>a+b,0),pl=.1*914400*s,pt=.05*914400*s;
+        let y=e.tx.anc==='ctr'?-tot/2:e.tx.anc==='b'?h/2-pt-tot:-h/2+pt;x.textBaseline='top';
+        lines.forEach((l,i)=>{x.font=`${l.b?'bold ':''}${l.sz*12700*s}px "${th.minor.ea||'Meiryo'}","${th.minor.latin||'Arial'}","Yu Gothic",Meiryo,sans-serif`;x.fillStyle=l.c?rgba(l.c):'#333';
+          x.textAlign=l.al==='ctr'?'center':l.al==='r'?'right':'left';x.fillText(l.s,l.al==='ctr'?0:l.al==='r'?w/2-pl:-w/2+pl,y);y+=lh[i]})}}
+    x.restore()}}
+function box(r,cls,label){const W=S.model.W,H=S.model.H;return`<div class="bx ${cls}" style="left:${r.x/W*100}%;top:${r.y/H*100}%;width:${r.w/W*100}%;height:${r.h/H*100}%"><span>${esc(label)}</span></div>`}
+async function render(){const k=S.view,v=S.v[k],W=S.model.W,H=S.model.H,cv=$('#cv');
+  cv.width=1600;cv.height=Math.round(1600*H/W);$('#stage').style.aspectRatio=`${W} / ${H}`;await paint(cv,v,true);
+  let o='';if($('#tSafe').checked)o+=box(safe(k),'safe',k==='body'?'中身を置く範囲':'文字を置ける範囲');
+  if($('#tPh').checked){if(v.ph.title)o+=box(v.ph.title.rect,'ph','見出し');if(v.ph.sub&&k==='cover')o+=box(v.ph.sub.rect,'ph','サブタイトル')}
+  if($('#tDec').checked)v.items.forEach((it,i)=>o+=box(it.rect,'dec',i+1));$('#ov').innerHTML=o;
+  $('#decT').innerHTML=v.items.length?v.items.map((it,i)=>`<tr><td data-l="#"><span class="num">${i+1}</span></td><td data-l="場所">${esc(it.where)}<br><span class="sub">左${f2(it.rect.x)}・上${f2(it.rect.y)}／${f2(it.rect.w)}×${f2(it.rect.h)}cm</span></td><td data-l="中身">${esc(it.what)}<br><span class="sub">${esc(it.src)}</span></td><td data-l="色">${it.grad?`<span class="sw" style="background:${it.grad.from}"></span><span class="sw" style="background:${it.grad.to}"></span><br><span class="sub">グラデーション</span>`:it.color?`<span class="sw" style="background:${it.color}"></span>${it.color}`:(it.colors||[]).map(c=>`<span class="sw" style="background:${c.hex}"></span>`).join('')||'－'}</td></tr>`).join(''):'<tr><td colspan="4" class="sub">この型には装飾がありません</td></tr>';
+  const sr=safe(k);[...$$('#safe4 input')].forEach(i=>{if(document.activeElement!==i)i.value=(sr[i.dataset.k]/CM).toFixed(1)});
+  $$('#safeMode input').forEach(i=>i.checked=i.value===S.mode[k]);
+  const hit=v.items.filter(it=>!it.ph&&inter(sr,it.rect)>sr.w*sr.h*.02).map(it=>v.items.indexOf(it)+1);
+  $('#safeMsg').innerHTML=hit.length?`<span class="warn">⚠ 装飾 ${hit.join('・')} と重なっています。範囲を調整してください。</span>`:`<span class="okc">✓ 装飾と重なっていません（左${f2(sr.x)}・上${f2(sr.y)}／幅${f2(sr.w)}×高さ${f2(sr.h)}cm）</span>`;
+  prompt()}
+
+/* ---------- 色・文字 ---------- */
+const JP={accent1:'アクセント1',accent2:'アクセント2',accent3:'アクセント3',accent4:'アクセント4',accent5:'アクセント5',accent6:'アクセント6',dk2:'濃色2'};
+function palette(){const th=S.v.body.m.theme,P=[];
+  const push=(hex,lab,area,on)=>{if(!hex)return;const ex=P.find(p=>cd(p.hex,hex)<20);if(ex){ex.area+=area;ex.on=ex.on||on;if(!ex.lab.includes(lab)&&ex.lab.length<2)ex.lab.push(lab);return}P.push({hex,lab:[lab],area,on})};
+  for(const k of['body','cover'])for(const it of S.v[k].items){const cs=it.grad?[it.grad.from,it.grad.to]:it.color?[it.color]:(it.colors||[]).map(c=>c.hex);if(it.area<S.model.W*S.model.H*.003)continue;cs.forEach(h=>{if(!neutral(h))push(h,`装飾：${it.where}`,it.area/cs.length,true)})}
+  Object.keys(JP).forEach(k=>push(th.colors[k],'テーマ：'+JP[k],0,false));
+  P.sort((a,b)=>b.area-a.area);if(!P.some(p=>p.on))P.slice(0,3).forEach(p=>p.on=true);
+  S.pal=P.slice(0,10).map((p,i)=>({...p,role:p.area>0&&i===0?'メインカラー':p.area>0&&i===1?'サブカラー':'',on:S.palOn[p.hex]??p.on}));
+  $('#pal').innerHTML=S.pal.map((p,i)=>`<label><input type="checkbox" data-i="${i}" ${p.on?'checked':''}><span class="sw" style="background:${p.hex}"></span><code>${p.hex}</code><span>${p.role?`<b>${p.role}</b>・`:''}${esc(p.lab.join('／'))}</span></label>`).join('');
+  const t=fontInfo();$('#fontT').innerHTML=[['見出し',`${t.hf}／${t.ts}pt／${t.tc}`],['本文',`${t.bf}／${t.bs}pt／${t.bc}`],['背景',`${S.v.body.bgc}${lum(S.v.body.bgc)<.45?'（濃い色）':''}`]].map(r=>`<tr><th>${r[0]}</th><td>${esc(r[1])}</td></tr>`).join('')}
+function fontInfo(k='body'){const v=S.v[k],m=v.m,f=m.theme.fonts,map=x=>x.c?.hex||null,tx1=m.theme.colors[m.clrMap.tx1||'dk1']||'#000000';
+  const fn=o=>[o.ea&&`日本語「${o.ea}」`,o.latin&&`英数字「${o.latin}」`].filter(Boolean).join('・')||'テンプレートで指定なし';
+  let tc=map(v.ph.title?.st||{})||m.ts.title.c?.hex;
+  if(!tc&&v.ph.title){const r=v.ph.title.rect,under=v.items.find(it=>inter(r,it.rect)>r.w*r.h*.5&&(it.color||it.grad));const base=under?(under.color||under.grad.from):v.bgc;tc=lum(base)<.45?'#FFFFFF':tx1}
+  return{hf:fn(f.major),bf:fn(f.minor),hfE:f.major.ea||f.major.latin,bfE:f.minor.ea||f.minor.latin,ts:v.ph.title?.st.sz||m.ts.title.sz||(k==='cover'?40:28),bs:Math.min(v.ph.body?.st.sz||m.ts.body.sz||18,20),
+    tc:tc||tx1,bc:map(v.ph.body?.st||{})||m.ts.body.c?.hex||(lum(v.bgc)<.45?'#FFFFFF':tx1)}}
+
+/* ---------- 指示文 ---------- */
+const pos=r=>`左から ${f2(r.x)}cm・上から ${f2(r.y)}cm、幅 ${f2(r.w)}cm × 高さ ${f2(r.h)}cm`;
+function spec(){const W=S.model.W,H=S.model.H,c=S.v.cover,b=S.v.body,ft=fontInfo('body'),fc=fontInfo('cover');
+  const av=v=>v.items.map(it=>({place:it.where,what:it.what,rect_cm:[it.rect.x,it.rect.y,it.rect.w,it.rect.h].map(n=>+(n/CM).toFixed(2))}));
+  return{template:S.model.fileName,slide_cm:[+(W/CM).toFixed(2),+(H/CM).toFixed(2)],slide_emu:[W,H],fonts:{heading:ft.hfE,body:ft.bfE},
+    colors:S.pal.filter(p=>p.on).map(p=>({hex:p.hex,role:p.role||p.lab[0]})),
+    cover:{layout:c.L.name,title:c.ph.title&&{rect_cm:[c.ph.title.rect.x,c.ph.title.rect.y,c.ph.title.rect.w,c.ph.title.rect.h].map(n=>+(n/CM).toFixed(2)),pt:fc.ts,color:fc.tc},subtitle:c.ph.sub&&{rect_cm:[c.ph.sub.rect.x,c.ph.sub.rect.y,c.ph.sub.rect.w,c.ph.sub.rect.h].map(n=>+(n/CM).toFixed(2))},text_area_cm:(r=>[r.x,r.y,r.w,r.h].map(n=>+(n/CM).toFixed(2)))(safe('cover')),avoid:av(c)},
+    body:{layout:b.L.name,title:b.ph.title&&{rect_cm:[b.ph.title.rect.x,b.ph.title.rect.y,b.ph.title.rect.w,b.ph.title.rect.h].map(n=>+(n/CM).toFixed(2)),pt:ft.ts,color:ft.tc},content_area_cm:(r=>[r.x,r.y,r.w,r.h].map(n=>+(n/CM).toFixed(2)))(safe('body')),body_pt:ft.bs,text_color:ft.bc,avoid:av(b)}}}
+function prompt(){if(!S.v)return;const W=S.model.W,H=S.model.H,c=S.v.cover,b=S.v.body,ft=fontInfo('body'),fc=fontInfo('cover'),n=Math.max(1,+$('#count').value||6),fmt=$('#fmt input:checked').value;
+  const cols=S.pal.filter(p=>p.on),ratio=Math.abs(W/H-16/9)<.02?'16:9':Math.abs(W/H-4/3)<.02?'4:3':'独自比率';
+  const avoid=v=>v.items.length?v.items.map((it,i)=>`  ${i+1}. ${it.where}（${it.what.replace(/（.*?）/g,'')}）：${pos(it.rect)}`).join('\n'):'  （なし）';
+  const L=[];
+  L.push('# 依頼','社内のPowerPointテンプレートに合わせたスライドを作ってください。帯・ロゴなどの装飾は、あとで私が自社のスライドマスターから付けます。あなたは中身だけを、下の「スライドの型」のとおりに配置してください。','');
+  L.push('# 内容',`- テーマ：${$('#topic').value.trim()||'（ここにテーマ）'}`,`- 枚数：${n}枚（1枚目は表紙、2枚目以降は本文スライド）`,'- 材料・要点：',($('#mat').value.trim()||'（ここに材料・要点）').split('\n').map(s=>'  '+s).join('\n'),'');
+  L.push('# 出力のしかた');
+  if(fmt==='outline')L.push('まず、各スライドの「見出し・本文・図や表の案」を文章で出してください。分量は下の「中身を置く範囲」に収まる量にしてください。私が確認したあと、python-pptx で .pptx を作ってもらいます。');
+  else{L.push(fmt==='pptx'?'python-pptx を使って .pptx ファイルを作り、ダウンロードできる形で渡してください。':'python-pptx のコードを1つ書いてください（私のPCで実行し、output.pptx に保存します）。');
+    L.push(`- スライドサイズ：prs.slide_width = Emu(${W})、prs.slide_height = Emu(${H})（${f2(W)}cm × ${f2(H)}cm、${ratio}）`,'- すべてのスライドで白紙のレイアウト（既定テンプレートなら prs.slide_layouts[6]）を使い、テキストボックス・図形・表・グラフで配置する','- 位置と大きさは Cm() で、下の数値どおりに指定する')}
+  L.push('','# スライドの型（必ず守ること）','## 全体','- 背景は塗りつぶさない（透明のまま）。帯・ロゴ・ページ番号・コピーライトなどの装飾は描かない',
+    `- 自社の背景色は ${b.bgc}${lum(b.bgc)<.45?'（濃い色）なので、文字は明るい色にする':'なので、それに合う文字色にする'}`,
+    `- フォント：見出しは「${ft.hfE||'メイリオ'}」、本文は「${ft.bfE||'メイリオ'}」`,'- 使ってよい色：');
+  cols.forEach(p=>L.push(`  - ${p.hex}${p.role?`（${p.role}）`:''}`));L.push(`  - 文字の基本色：${ft.bc}`,'- 上記以外の色は使わない（グレーの濃淡は可）','');
+  L.push('## 表紙（1枚目）');
+  if(c.ph.title)L.push(`- タイトル：${pos(c.ph.title.rect)}／${fc.ts}pt／色 ${fc.tc}`);else L.push(`- タイトル：次の範囲の中央付近に大きく置く：${pos(safe('cover'))}`);
+  if(c.ph.sub)L.push(`- サブタイトル（日付・部署名など）：${pos(c.ph.sub.rect)}／${Math.min(fc.bs,24)}pt`);
+  L.push(`- 文字を置いてよい範囲：${pos(safe('cover'))}`,'- 次の範囲には何も置かない（自社の装飾がある場所）：',avoid(c),'');
+  L.push('## 本文スライド（2枚目以降）');
+  if(b.ph.title)L.push(`- 見出し：${pos(b.ph.title.rect)}／${ft.ts}pt／色 ${ft.tc}`);
+  L.push(`- 本文・図表を置く範囲：${pos(safe('body'))}（この範囲からはみ出さない）`,`- 本文の文字：${ft.bs}pt前後／色 ${ft.bc}`,'- 次の範囲には何も置かない（自社の装飾がある場所）：',avoid(b),'');
+  L.push('# 仕上がりのルール');if($('#r1').checked)L.push('- 1枚に1つのメッセージ。見出しはそのスライドの結論を30字以内で');
+  if($('#r2').checked)L.push('- 本文の文字は14pt以上。入りきらないときは文字を小さくせず、要点を削るかスライドを分ける');
+  L.push('- 図形・表・グラフは「使ってよい色」だけで塗る');if($('#r3').checked)L.push('- 渡す前に、すべての要素が範囲の中に収まり、「何も置かない範囲」に重なっていないかを確認する');
+  $('#out').value=L.join('\n')}
+
+/* ---------- 画面の流れ ---------- */
+const S={model:null,mi:0,cover:0,body:0,view:'body',mode:{cover:'max',body:'ph'},man:{},palOn:{},v:null,pal:[]};
+function pickDefaults(){const ls=S.model.masters[S.mi].lays,has=(l,r)=>l.els.some(e=>e.ph&&role(e.ph.type)===r);
+  S.cover=Math.max(0,ls.findIndex(l=>l.type==='title'));
+  let b=ls.findIndex(l=>l.type==='obj');if(b<0)b=ls.findIndex(l=>has(l,'title')&&has(l,'body')&&l.type!=='title');if(b<0)b=Math.min(1,ls.length-1);S.body=b}
+function fillSelects(){const M=S.model.masters,ls=M[S.mi].lays,o=(a,s)=>a.map((x,i)=>`<option value="${i}" ${i===s?'selected':''}>${esc(x.name)}</option>`).join('');
+  $('#selM').innerHTML=o(M,S.mi);$('#selC').innerHTML=o(ls,S.cover);$('#selB').innerHTML=o(ls,S.body);$('#selM').disabled=M.length<2}
+async function refresh(){S.v={cover:await build(S.mi,S.cover),body:await build(S.mi,S.body)};S.man={};palette();
+  $$('.lc').forEach(e=>e.textContent=S.v.cover.L.name);$$('.sz').forEach(e=>e.textContent=`${f2(S.model.W)}×${f2(S.model.H)}cm`);await render()}
+async function load(model){S.model=model;S.mi=0;S.palOn={};S.mode={cover:'max',body:'ph'};pickDefaults();fillSelects();
+  const M=model.masters[0];$('#sum').textContent=`${model.fileName}／サイズ ${f2(model.W)}×${f2(model.H)}cm／スライドマスター ${model.masters.length}個・レイアウト ${M.lays.length}個${M.theme.name?`／テーマ「${M.theme.name}」`:''}`;
+  $('#main').classList.remove('hide');await refresh();$('#main').scrollIntoView({behavior:'smooth'})}
+async function openFile(f){$('#err').textContent='';if(!f)return;try{$('#err').textContent='読み取り中…';await load(await parsePptx(await f.arrayBuffer(),f.name));$('#err').textContent=''}catch(e){console.error(e);$('#err').textContent='読み取れませんでした：'+e.message}}
+$('#file').addEventListener('change',e=>openFile(e.target.files[0]));
+const dz=$('#drop');['dragover','dragenter'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('on')}));['dragleave','drop'].forEach(t=>dz.addEventListener(t,()=>dz.classList.remove('on')));
+dz.addEventListener('drop',e=>{e.preventDefault();openFile(e.dataTransfer.files[0])});
+$('#selM').addEventListener('change',async e=>{S.mi=+e.target.value;pickDefaults();fillSelects();await refresh()});
+$('#selC').addEventListener('change',async e=>{S.cover=+e.target.value;await refresh()});$('#selB').addEventListener('change',async e=>{S.body=+e.target.value;await refresh()});
+$$('.tabs button').forEach(b=>b.addEventListener('click',()=>{S.view=b.dataset.v;$$('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));render()}));
+['#tDec','#tPh','#tSafe'].forEach(s=>$(s).addEventListener('change',render));
+$('#safeMode').addEventListener('change',e=>{const k=S.view;if(e.target.value==='man')S.man[k]={...safe(k)};S.mode[k]=e.target.value;render()});
+$('#safe4').addEventListener('input',e=>{const k=S.view,i=e.target;if(!i.dataset.k||i.value==='')return;S.man[k]={...safe(k),[i.dataset.k]:Math.max(0,+i.value)*CM};S.mode[k]='man';render()});
+$('#pal').addEventListener('change',e=>{const p=S.pal[+e.target.dataset.i];if(p){p.on=e.target.checked;S.palOn[p.hex]=p.on;prompt()}});
+['#topic','#count','#mat','#r1','#r2','#r3'].forEach(s=>$(s).addEventListener('input',prompt));$('#fmt').addEventListener('change',prompt);
+const flash=(el,t)=>{el.textContent=t;clearTimeout(el._t);el._t=setTimeout(()=>el.textContent='',3000)};
+async function copyText(t,msg){try{await navigator.clipboard.writeText(t);flash($('#cpyMsg'),msg)}catch(e){$('#out').select();flash($('#cpyMsg'),'自動コピーできませんでした。選択された文字を Ctrl+C でコピーしてください')}}
+$('#cpy').addEventListener('click',()=>copyText($('#out').value,'指示文をコピーしました'));
+$('#cpyJ').addEventListener('click',()=>copyText(JSON.stringify(spec(),null,2),'型のデータ（JSON）をコピーしました'));
+$$('[data-png]').forEach(b=>b.addEventListener('click',async()=>{const k=b.dataset.png,v=S.v[k],cv=document.createElement('canvas');cv.width=1920;cv.height=Math.round(1920*S.model.H/S.model.W);
+  const blobP=paint(cv,v,$('#pBg').checked).then(()=>new Promise(r=>cv.toBlob(r,'image/png'))),nm=k==='body'?'本文':'表紙';
+  if(b.dataset.act==='copy'){try{await navigator.clipboard.write([new ClipboardItem({'image/png':blobP})]);flash($('#pngMsg'),`${nm}の装飾をコピーしました。PowerPointに貼り付けてください`);return}catch(e){}}
+  const bl=await blobP,u=URL.createObjectURL(bl),a=document.createElement('a');a.href=u;a.download=`装飾_${nm}.png`;document.body.appendChild(a);a.click();a.remove();
+  const im=$('#pngImg');im.src=u;im.classList.remove('hide');flash($('#pngMsg'),b.dataset.act==='copy'?'このブラウザでは自動コピーできないため、下の画像を右クリックでコピーしてください':'保存しました（保存されない場合は下の画像を右クリックで保存）')}));
+
+/* ---------- 架空のデモテンプレート ---------- */
+$('#demo').addEventListener('click',()=>{const W=12192000,H=6858000,cw=1600,ch=900;
+  const pic=draw=>{const c=document.createElement('canvas');c.width=cw;c.height=ch;const x=c.getContext('2d');draw(x);return{ok:true,ext:'png',url:c.toDataURL('image/png')}};
+  const logo=(x,X,Y)=>{x.fillStyle='#1A6FA3';x.fillRect(X,Y,26,26);x.fillStyle='#2BB3A3';x.fillRect(X+14,Y+14,26,26);x.fillStyle='#14324A';x.font='bold 26px Arial';x.textBaseline='top';x.fillText('SAMPLE',X+52,Y+8)};
+  const mBg=pic(x=>{x.fillStyle='#fff';x.fillRect(0,0,cw,ch);const g=x.createLinearGradient(0,0,cw,0);g.addColorStop(0,'#14324A');g.addColorStop(1,'#1A6FA3');x.fillStyle=g;x.fillRect(0,0,cw,118);
+    x.fillStyle='#2BB3A3';x.fillRect(0,118,cw,8);logo(x,cw-240,ch-66);x.fillStyle='#8C9AA8';x.font='18px Arial';x.fillText('© Sample Inc. 社外秘',44,ch-50)});
+  const cBg=pic(x=>{x.fillStyle='#fff';x.fillRect(0,0,cw,ch);const g=x.createLinearGradient(0,0,0,ch);g.addColorStop(0,'#14324A');g.addColorStop(1,'#2BB3A3');x.fillStyle=g;x.fillRect(0,0,cw*.36,ch);logo(x,cw-260,ch-80)});
+  const R=(a,b,c,d)=>({x:a*W,y:b*H,w:c*W,h:d*H}),ph=(type,rect,phs={})=>({kind:'sp',ph:{type,idx:'1'},rect,phs});
+  const th={name:'デモ（架空）',colors:{dk1:'#000000',lt1:'#FFFFFF',dk2:'#14324A',lt2:'#EEF3F6',accent1:'#1A6FA3',accent2:'#2BB3A3',accent3:'#F2A93B',accent4:'#8C9AA8',accent5:'#D64545',accent6:'#5B7A99'},fonts:{major:{latin:'Segoe UI',ea:'BIZ UDPゴシック'},minor:{latin:'Segoe UI',ea:'BIZ UDPゴシック'}},bgFills:[]};
+  const M={name:'デモのマスター',theme:th,clrMap:{tx1:'dk1',bg1:'lt1'},bg:null,ts:{title:{sz:28,c:{hex:'#FFFFFF'}},body:{sz:18,c:{hex:'#222222'}}},
+    els:[{kind:'pic',name:'背景',rect:R(0,0,1,1),img:mBg},ph('title',R(.035,.025,.8,.09)),ph('body',R(.035,.19,.93,.68)),ph('sldNum',R(.46,.93,.08,.05))],
+    lays:[{name:'タイトル スライド',type:'title',show:false,bg:null,els:[{kind:'pic',name:'表紙の背景',rect:R(0,0,1,1),img:cBg},ph('ctrTitle',R(.42,.3,.54,.2),{sz:40,c:{hex:'#14324A'}}),ph('subTitle',R(.42,.53,.54,.12),{sz:20,c:{hex:'#5B7A99'}})]},
+      {name:'タイトルとコンテンツ',type:'obj',show:true,bg:null,els:[ph('title',null),ph('obj',null),ph('sldNum',null)]},
+      {name:'タイトルのみ',type:'titleOnly',show:true,bg:null,els:[ph('title',null)]},{name:'白紙',type:'blank',show:true,bg:null,els:[]}]};
+  load({fileName:'架空のデモテンプレート（実在の会社とは関係ありません）',W,H,masters:[M]})});
+}
+</script>
+</body>
+</html>
