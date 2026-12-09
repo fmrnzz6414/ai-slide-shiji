@@ -7,7 +7,7 @@
 
 ## ▶ 使ってみる
 
-**https://YOUR-NAME.github.io/ai-slide-shiji/**
+**https://fmrnzz6414.github.io/ai-slide-shiji/**
 
 <!-- 公開後、YOUR-NAME をGitHubのユーザー名に書き換えてください -->
 
@@ -73,4 +73,4 @@ AIにスライドを作らせると、自社のフォーマット（上の帯・
 
 ---
 
-作者：YOUR-NAME ／ ご意見・不具合報告は [Issues](../../issues) からどうぞ
+作者：fmrnzz6414 ／ ご意見・不具合報告は [Issues](../../issues) からどうぞ
