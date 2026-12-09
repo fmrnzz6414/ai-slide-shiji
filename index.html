@@ -47,7 +47,11 @@ input,select,textarea{font:inherit;font-size:16px;border:1px solid var(--line);b
 #main .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(16px,2.5vw,28px);margin-bottom:20px}
 .grid2{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px}@media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
 .sel{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:12px 0}.sel label{display:grid;gap:4px;font-size:14px;color:var(--sub)}
-.tabs{display:flex;gap:6px;margin:8px 0}.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.tabs{display:flex;gap:6px;margin:8px 0}.tabs button{flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;text-align:left;font-weight:600}.tabs button small{flex-basis:100%;padding-left:28px;font-size:12px;font-weight:400;opacity:.85}.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.no{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--hot);color:#fff;font-size:13px;font-weight:700;flex:none}
+.hd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}.stp{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0}.stp label{display:flex;align-items:center;gap:8px;font-size:15px}
+.laysel{display:grid;gap:4px;margin:0 0 10px;font-size:14px;color:var(--sub)}.help{margin:8px 0;font-size:14px}.help summary{cursor:pointer;color:var(--ph);min-height:32px}.help ul{margin:4px 0 8px;padding-left:1.2em}
+#out.flash{outline:3px solid var(--ok)}
 .stage{position:relative;width:100%;background:#fff;border-radius:6px;box-shadow:0 1px 0 var(--line),0 8px 24px rgba(6,34,46,.15);overflow:hidden}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%}.ov{position:absolute;inset:0}
 .bx{position:absolute;border:2px dashed;font-size:12px;line-height:1.2;pointer-events:none}
@@ -68,20 +72,22 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
 <main id="main" class="band hide"><div class="wrap">
 
 <section class="card">
-  <h2>① 読み取った「スライドの型」</h2>
+  <div class="hd"><h2>① 使う「型」を選ぶ</h2><button id="reset">テンプレートを入れ直す</button></div>
   <p class="sub" id="sum"></p>
-  <div class="sel">
-    <label>スライドマスター<select id="selM"></select></label>
-    <label>表紙に使う型（レイアウト）<select id="selC"></select></label>
-    <label>本文に使う型（レイアウト）<select id="selB"></select></label>
-  </div>
+  <details class="help"><summary>「スライドマスター」「レイアウト」とは？</summary>
+    <p>どちらも、PowerPointの「表示」→「スライドマスター」で見られる、テンプレートの中身です。</p>
+    <ul><li><b>スライドマスター</b>：全スライド共通の土台（帯・ロゴ・色・フォント）。ふつうは1つです</li>
+    <li><b>レイアウト</b>：マスターの下にある型。「新しいスライド」の▼で選ぶ「タイトル スライド」「タイトルとコンテンツ」などのことです</li></ul>
+    <p>ここでは、表紙に使うレイアウトと、本文に使うレイアウトを1つずつ選びます。</p></details>
+  <div class="stp"><span class="no">1</span><label>スライドマスター<select id="selM"></select></label><span class="sub" id="mNote"></span></div>
   <div class="grid2">
     <div>
-      <div class="tabs" role="tablist"><button role="tab" data-v="body" aria-selected="true">本文スライド</button><button role="tab" data-v="cover" aria-selected="false">表紙</button></div>
+      <div class="tabs" role="tablist"><button role="tab" data-v="cover" aria-selected="true"><span class="no">2</span>表紙<small id="tabC"></small></button><button role="tab" data-v="body" aria-selected="false"><span class="no">3</span>本文スライド<small id="tabB"></small></button></div>
+      <label class="laysel"><span id="layLab"></span><select id="selL"></select><span class="sub" id="layHint"></span></label>
       <div class="stage" id="stage"><canvas id="cv" width="1600" height="900"></canvas><div class="ov" id="ov"></div></div>
       <div class="tog"><label><input type="checkbox" id="tDec" checked> 避ける範囲（自社の装飾）</label><label><input type="checkbox" id="tPh" checked> 見出しの枠</label><label><input type="checkbox" id="tSafe" checked> 中身を置く範囲</label></div>
-      <h3>中身（本文・図表）を置く範囲</h3>
-      <div class="radio" id="safeMode"><label><input type="radio" name="sm" value="ph"> テンプレートの本文枠に合わせる</label><label><input type="radio" name="sm" value="max"> 装飾を避けた最大の範囲</label><label><input type="radio" name="sm" value="man"> 手動で調整</label></div>
+      <h3 id="safeH">中身（本文・図表）を置く範囲</h3>
+      <div class="radio" id="safeMode"><label id="smPh"><input type="radio" name="sm" value="ph"> テンプレートの本文枠に合わせる</label><label><input type="radio" name="sm" value="max"> 装飾を避けた最大の範囲</label><label><input type="radio" name="sm" value="man"> 手動で調整</label></div>
       <div class="safe4" id="safe4"><label>左から(cm)<input type="number" step="0.1" data-k="x"></label><label>上から(cm)<input type="number" step="0.1" data-k="y"></label><label>幅(cm)<input type="number" step="0.1" data-k="w"></label><label>高さ(cm)<input type="number" step="0.1" data-k="h"></label></div>
       <p id="safeMsg"></p>
     </div>
@@ -110,6 +116,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
   <div class="radio" id="free"><label><input type="radio" name="free" value="1" checked> 型の中は自由にデザインさせる（おすすめ）</label><label><input type="radio" name="free" value="0"> 型どおり控えめに</label></div>
   <div class="sel"><label>デザインの方向性<select id="tone"><option value="auto">おまかせ（内容に合わせる）</option><option value="consul">すっきり上品（コンサル資料風）</option><option value="visual">ビジュアル重視（図・図形を多めに）</option><option value="data">データ重視（グラフ・大きな数字中心）</option></select></label></div>
   <div class="tog"><label><input type="checkbox" id="r1" checked> 1枚に1メッセージ</label><label><input type="checkbox" id="r2" checked> 本文は14pt以上</label><label><input type="checkbox" id="r3" checked> 仕上げに画像で見た目を確認させる</label></div>
+  <p class="sub" id="src"></p>
   <textarea id="out" rows="16" readonly style="width:100%;font-size:14px;line-height:1.5"></textarea>
   <div class="row" style="margin-top:10px"><button class="pri" id="cpy">指示文をコピー</button><button id="cpyJ">型のデータ（JSON）をコピー</button><span id="cpyMsg" class="okc"></span></div>
 </section>
@@ -455,27 +462,36 @@ function prompt(){if(!S.v)return;const W=S.model.W,H=S.model.H,c=S.v.cover,b=S.v
   if($('#r2').checked)L.push('- 本文の文字は14pt以上（出典・注記は10pt以上）。入りきらないときは文字を小さくせず、要点を削るかスライドを分ける');
   L.push('- 図形・表・グラフは「使ってよい色」だけで塗る');
   if($('#r3').checked)L.push(fmt==='code'?'- コードの中で、すべての要素が範囲の中に収まり「何も置かない範囲」に重ならないことを座標で確認する':'- 渡す前にスライドを画像にして見た目を確かめ、空きすぎ・詰まりすぎ・重なり・はみ出し・文字のあふれがあれば直す（画像にできない場合は座標で確認）');
-  $('#out').value=L.join('\n')}
+  const o=$('#out'),nv=L.join('\n');if(o.value&&o.value!==nv){o.classList.add('flash');clearTimeout(o._t);o._t=setTimeout(()=>o.classList.remove('flash'),900)}o.value=nv;
+  $('#src').textContent=`この指示文の元：${S.model.fileName}／表紙「${c.L.name}」・本文「${b.L.name}」（${new Date().toLocaleTimeString('ja-JP')} 更新）`}
 
 /* ---------- 画面の流れ ---------- */
-const S={model:null,mi:0,cover:0,body:0,view:'body',mode:{cover:'max',body:'ph'},man:{},palOn:{},v:null,pal:[]};
+const S={gen:0,model:null,mi:0,cover:0,body:0,view:'cover',mode:{cover:'max',body:'ph'},man:{},palOn:{},v:null,pal:[]};
 function pickDefaults(){const ls=S.model.masters[S.mi].lays,has=(l,r)=>l.els.some(e=>e.ph&&role(e.ph.type)===r);
   S.cover=Math.max(0,ls.findIndex(l=>l.type==='title'));
   let b=ls.findIndex(l=>l.type==='obj');if(b<0)b=ls.findIndex(l=>has(l,'title')&&has(l,'body')&&l.type!=='title');if(b<0)b=Math.min(1,ls.length-1);S.body=b}
-function fillSelects(){const M=S.model.masters,ls=M[S.mi].lays,o=(a,s)=>a.map((x,i)=>`<option value="${i}" ${i===s?'selected':''}>${esc(x.name)}</option>`).join('');
-  $('#selM').innerHTML=o(M,S.mi);$('#selC').innerHTML=o(ls,S.cover);$('#selB').innerHTML=o(ls,S.body);$('#selM').disabled=M.length<2}
-async function refresh(){S.v={cover:await build(S.mi,S.cover),body:await build(S.mi,S.body)};S.man={};palette();
+function fillSelects(){const M=S.model.masters,ls=M[S.mi].lays,o=(a,s)=>a.map((x,i)=>`<option value="${i}" ${i===s?'selected':''}>${esc(x.name)}</option>`).join(''),cv=S.view==='cover';
+  $('#selM').innerHTML=o(M,S.mi);$('#selM').disabled=M.length<2;$('#mNote').textContent=M.length<2?'（このテンプレートは1つだけなので選択不要）':`（${M.length}個あります）`;
+  $('#selL').innerHTML=o(ls,S[S.view]);$('#layLab').textContent=cv?'表紙（1枚目）に使う型（レイアウト）':'本文スライド（2枚目以降）に使う型（レイアウト）';
+  $('#layHint').textContent=cv?'名前に「タイトル」が入った型が多いです':'見出しと本文の枠がある型（例：タイトルとコンテンツ）を選ぶと、中身を置く範囲が正しく出ます';
+  $('#tabC').textContent=ls[S.cover]?.name;$('#tabB').textContent=ls[S.body]?.name;
+  $$('.tabs button').forEach(x=>x.setAttribute('aria-selected',x.dataset.v===S.view));
+  $('#safeH').textContent=cv?'表紙で文字を置ける範囲':'中身（本文・図表）を置く範囲';$('#smPh').classList.toggle('hide',cv)}
+async function refresh(){const g=++S.gen,v={cover:await build(S.mi,S.cover),body:await build(S.mi,S.body)};if(g!==S.gen)return;S.v=v;S.man={};palette();fillSelects();
   $$('.lc').forEach(e=>e.textContent=S.v.cover.L.name);$$('.sz').forEach(e=>e.textContent=`${f2(S.model.W)}×${f2(S.model.H)}cm`);await render()}
-async function load(model){S.model=model;S.mi=0;S.palOn={};S.mode={cover:'max',body:'ph'};pickDefaults();fillSelects();
+async function load(model){clearModel();S.model=model;S.mi=0;S.palOn={};S.view='cover';S.mode={cover:'max',body:'ph'};pickDefaults();fillSelects();
   const M=model.masters[0];$('#sum').textContent=`${model.fileName}／サイズ ${f2(model.W)}×${f2(model.H)}cm／スライドマスター ${model.masters.length}個・レイアウト ${M.lays.length}個${M.theme.name?`／テーマ「${M.theme.name}」`:''}`;
   $('#main').classList.remove('hide');await refresh();$('#main').scrollIntoView({behavior:'smooth'})}
 async function openFile(f){$('#err').textContent='';if(!f)return;try{$('#err').textContent='読み取り中…';await load(await parsePptx(await f.arrayBuffer(),f.name));$('#err').textContent=''}catch(e){console.error(e);$('#err').textContent='読み取れませんでした：'+e.message}}
-$('#file').addEventListener('change',e=>openFile(e.target.files[0]));
+$('#file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';openFile(f)});
+function clearModel(){if(S.model)for(const M of S.model.masters)for(const e of[...M.els,...M.lays.flatMap(l=>l.els),M.bg,...M.lays.map(l=>l.bg)])if(e?.img?.url?.startsWith('blob:'))URL.revokeObjectURL(e.img.url);
+  for(const k in imgs)delete imgs[k];for(const k in ana)delete ana[k];S.gen++;S.model=null;S.v=null}
+$('#reset').addEventListener('click',()=>{clearModel();$('#main').classList.add('hide');$('#out').value='';$('#src').textContent='';$('#err').textContent='テンプレートをリセットしました。新しいファイルを入れてください（テーマ・材料の入力は残っています）';window.scrollTo({top:0,behavior:'smooth'})});
 const dz=$('#drop');['dragover','dragenter'].forEach(t=>dz.addEventListener(t,e=>{e.preventDefault();dz.classList.add('on')}));['dragleave','drop'].forEach(t=>dz.addEventListener(t,()=>dz.classList.remove('on')));
 dz.addEventListener('drop',e=>{e.preventDefault();openFile(e.dataTransfer.files[0])});
 $('#selM').addEventListener('change',async e=>{S.mi=+e.target.value;pickDefaults();fillSelects();await refresh()});
-$('#selC').addEventListener('change',async e=>{S.cover=+e.target.value;await refresh()});$('#selB').addEventListener('change',async e=>{S.body=+e.target.value;await refresh()});
-$$('.tabs button').forEach(b=>b.addEventListener('click',()=>{S.view=b.dataset.v;$$('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));render()}));
+$('#selL').addEventListener('change',async e=>{S[S.view]=+e.target.value;await refresh()});
+$$('.tabs button').forEach(b=>b.addEventListener('click',()=>{S.view=b.dataset.v;fillSelects();render()}));
 ['#tDec','#tPh','#tSafe'].forEach(s=>$(s).addEventListener('change',render));
 $('#safeMode').addEventListener('change',e=>{const k=S.view;if(e.target.value==='man')S.man[k]={...safe(k)};S.mode[k]=e.target.value;render()});
 $('#safe4').addEventListener('input',e=>{const k=S.view,i=e.target;if(!i.dataset.k||i.value==='')return;S.man[k]={...safe(k),[i.dataset.k]:Math.max(0,+i.value)*CM};S.mode[k]='man';render()});
