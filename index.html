@@ -102,20 +102,41 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;p
   </div>
 </section>
 
+<style>
+.blk{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:14px 0}.blk h3{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+.fld{display:grid;gap:6px;margin:0 0 12px;font-size:14px;color:var(--sub)}.fld>span:first-child{font-weight:600}
+.pills{display:flex;flex-wrap:wrap;gap:6px}.pill{min-height:36px;padding:4px 12px;border-radius:999px;font-size:14px}.pill[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.checks{display:grid;gap:4px}.checks label{display:flex;gap:8px;align-items:flex-start;font-size:14px;color:var(--ink)}.checks input{margin-top:4px;min-height:0}
+.stepbar{display:flex;gap:6px;margin:10px 0 6px}.stepbar button{flex:1}.stepbar button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.fl{display:grid;gap:4px;margin:0 0 12px;font-size:14px;color:var(--sub)}
+</style>
 <section class="card">
   <h2>② AIへの指示文をつくる</h2>
-  <p class="sub">内容を書いて「指示文をコピー」→ ChatGPT・Claude・Copilotなどに貼り付けます。AIには座標・色・フォント名だけが渡り、テンプレートのファイルや画像は渡りません。</p>
-  <div class="sel">
-    <label>テーマ（タイトル）<input id="topic" placeholder="例：2027年度 上期の営業施策"></label>
-    <label>枚数（表紙を含む）<input id="count" type="number" min="1" max="40" value="6"></label>
+  <p class="sub">AとBを選んで「指示文をコピー」→ ChatGPT・Claude・Geminiなどに貼り付けます。AIに渡るのは、①の座標・色・フォント名と、ここに書いた内容だけです（テンプレートのファイルや画像は渡りません）。</p>
+  <div class="blk">
+    <h3><span class="no">A</span>場面と聞き手</h3>
+    <div class="fld"><span>どんな場面？</span><div class="pills" id="scn"></div></div>
+    <div class="fld"><span>説明する相手</span><div class="pills" id="aud"></div><span class="sub" id="audHint"></span></div>
+    <div class="sel">
+      <label>テーマ（タイトル）<input id="topic" placeholder="例：2027年度 上期の営業施策"></label>
+      <label>枚数（表紙を含む）<input id="count" type="number" min="1" max="40" value="6"></label>
+    </div>
+    <label class="fl">ゴール（聞き終わった相手にしてほしいこと）<input id="goal" placeholder="例：下期の重点施策を承認してもらう"></label>
+    <label class="fl">いちばん伝えたいこと（結論）<textarea id="msg" rows="2" placeholder="例：上期は計画比103%。下期は既存顧客の深耕に集中し、通期で計画達成を目指す"></textarea></label>
+    <label class="fl">材料・要点（数字・データ・事実。箇条書きや貼り付けでOK）<textarea id="mat" rows="5" placeholder="例：&#10;・上期の売上は計画比103%&#10;・新規開拓は目標未達（18社／25社）&#10;・下期は既存顧客の深耕に重点"></textarea></label>
+    <p class="sub" id="flowHint"></p>
   </div>
-  <label class="sub" style="display:grid;gap:4px">材料・要点（箇条書きや貼り付けでOK）<textarea id="mat" rows="5" placeholder="例：&#10;・上期の売上は計画比103%&#10;・新規開拓は目標未達（18社／25社）&#10;・下期は既存顧客の深耕に重点"></textarea></label>
-  <h3>AIに出してもらう形</h3>
-  <div class="radio" id="fmt"><label><input type="radio" name="fmt" value="pptx" checked> PowerPointファイル（作り方はAIにおまかせ）</label><label><input type="radio" name="fmt" value="code"> python-pptxのコード（自分のPCで実行）</label><label><input type="radio" name="fmt" value="outline"> まず構成案だけ（文章）</label></div>
-  <h3>デザイン</h3>
-  <div class="radio" id="free"><label><input type="radio" name="free" value="1" checked> 型の中は自由にデザインさせる（おすすめ）</label><label><input type="radio" name="free" value="0"> 型どおり控えめに</label></div>
-  <div class="sel"><label>デザインの方向性<select id="tone"><option value="auto">おまかせ（内容に合わせる）</option><option value="consul">すっきり上品（コンサル資料風）</option><option value="visual">ビジュアル重視（図・図形を多めに）</option><option value="data">データ重視（グラフ・大きな数字中心）</option></select></label></div>
-  <div class="tog"><label><input type="checkbox" id="r1" checked> 1枚に1メッセージ</label><label><input type="checkbox" id="r2" checked> 本文は14pt以上</label><label><input type="checkbox" id="r3" checked> 仕上げに画像で見た目を確認させる</label></div>
+  <div class="blk">
+    <h3><span class="no">B</span>作り方とAI</h3>
+    <div class="fld"><span>使うAI</span><div class="pills" id="ai"></div><span class="sub" id="aiHint"></span></div>
+    <label class="checks" style="margin:0 0 12px"><span style="display:flex;gap:8px"><input type="checkbox" id="two" checked><b>まず構成案だけを出してもらう（2段階・おすすめ）</b></span><span class="sub">手順1で構成案を確認し、よければ手順2でスライドを作ってもらいます。手戻りが少なくなります。</span></label>
+    <div class="fld"><span>文字の量</span><div class="pills" id="dens"></div></div>
+    <div class="fld"><span>デザイン</span>
+      <div class="radio" id="free"><label><input type="radio" name="free" value="1" checked> 型の中は自由にデザインさせる（おすすめ）</label><label><input type="radio" name="free" value="0"> 型どおり控えめに</label></div>
+      <select id="tone" aria-label="デザインの方向性" style="max-width:420px"><option value="auto">方向性：おまかせ（内容に合わせる）</option><option value="consul">方向性：すっきり上品（コンサル資料風）</option><option value="visual">方向性：ビジュアル重視（図・図形を多めに）</option><option value="data">方向性：データ重視（グラフ・大きな数字中心）</option></select></div>
+    <div class="fld"><span>AIへのお願い</span><div class="checks" id="opts"></div></div>
+  </div>
+  <div class="stepbar" id="stepBar"></div>
   <p class="sub" id="src"></p>
   <textarea id="out" rows="16" readonly style="width:100%;font-size:14px;line-height:1.5"></textarea>
   <div class="row" style="margin-top:10px"><button class="pri" id="cpy">指示文をコピー</button><button id="cpyJ">型のデータ（JSON）をコピー</button><span id="cpyMsg" class="okc"></span></div>
@@ -425,46 +446,81 @@ function spec(){const W=S.model.W,H=S.model.H,c=S.v.cover,b=S.v.body,ft=fontInfo
     cover:{layout:c.L.name,title:c.ph.title&&{rect_cm:[c.ph.title.rect.x,c.ph.title.rect.y,c.ph.title.rect.w,c.ph.title.rect.h].map(n=>+(n/CM).toFixed(2)),pt:fc.ts,color:fc.tc},subtitle:c.ph.sub&&{rect_cm:[c.ph.sub.rect.x,c.ph.sub.rect.y,c.ph.sub.rect.w,c.ph.sub.rect.h].map(n=>+(n/CM).toFixed(2))},text_area_cm:(r=>[r.x,r.y,r.w,r.h].map(n=>+(n/CM).toFixed(2)))(safe('cover')),avoid:av(c)},
     body:{layout:b.L.name,title:b.ph.title&&{rect_cm:[b.ph.title.rect.x,b.ph.title.rect.y,b.ph.title.rect.w,b.ph.title.rect.h].map(n=>+(n/CM).toFixed(2)),pt:ft.ts,color:ft.tc},content_area_cm:(r=>[r.x,r.y,r.w,r.h].map(n=>+(n/CM).toFixed(2)))(safe('body')),body_pt:ft.bs,text_color:ft.bc,avoid:av(b)}}}
 const TONE={auto:'',consul:'すっきり上品なコンサル資料風。余白を広くとり、線は細く、色数は少なく、図形は四角を基本に',visual:'ビジュアル重視。図形・アイコン的な図・矢印・図解を多めに使い、ひと目でわかる構成に',data:'データ重視。グラフと大きな数字を主役にし、各スライドに「数字の読み取り」を短く添える'};
-function prompt(){if(!S.v)return;const W=S.model.W,H=S.model.H,c=S.v.cover,b=S.v.body,ft=fontInfo('body'),fc=fontInfo('cover'),n=Math.max(1,+$('#count').value||6),fmt=$('#fmt input:checked').value,free=$('#free input:checked').value==='1',tone=$('#tone').value;
-  const cols=S.pal.filter(p=>p.on),ratio=Math.abs(W/H-16/9)<.02?'16:9':Math.abs(W/H-4/3)<.02?'4:3':'独自比率',sb=safe('body');
+/* 場面・聞き手・作り方（スライド指示メーカーと同じ考え方） */
+const SCN=[
+  ['exec','役員・経営会議への報告','exec',[['結論：報告の要点','数字を大きく'],['現状：数字で見る状況','棒グラフ'],['要因：なぜそうなったか','ピラミッド・階層'],['課題とリスク','比較表'],['対応策と効果','比較表'],['判断いただきたいこと','箇条書き']]],
+  ['proposal','お客様への提案','buyer',[['お客様の現状と課題','箇条書き'],['課題の原因','フロー図'],['ご提案の概要','フロー図'],['導入効果','ビフォー・アフター'],['導入事例','数字を大きく'],['進め方とスケジュール','ロードマップ'],['費用','比較表'],['次のステップ','箇条書き']]],
+  ['progress','社内の進捗報告','boss',[['全体の状況（サマリー）','数字を大きく'],['完了したこと','箇条書き'],['進行中・遅れていること','ロードマップ'],['課題と対応','比較表'],['次の予定','箇条書き']]],
+  ['approval','企画の承認・稟議','boss',[['提案の要旨（何を・いくらで・なぜ）','数字を大きく'],['背景と課題','箇条書き'],['企画の内容','フロー図'],['費用と効果','棒グラフ'],['リスクと対策','比較表'],['スケジュールと体制','ロードマップ'],['承認いただきたいこと','箇条書き']]],
+  ['training','勉強会・研修','new',[['今日のゴール','箇条書き'],['全体像','フロー図'],['ポイント①',''],['ポイント②',''],['ポイント③',''],['例・演習',''],['まとめ','箇条書き']]],
+  ['seminar','セミナー・展示会での登壇','public',[['つかみ：問いかけ',''],['自己紹介・会社紹介','箇条書き'],['よくある課題','ビフォー・アフター'],['解決のアイデア','フロー図'],['事例','数字を大きく'],['まとめ','箇条書き'],['お問い合わせ','箇条書き']]],
+  ['product','新サービス・製品の紹介','buyer',[['ひと言でいうと','数字を大きく'],['こんな困りごとはありませんか','箇条書き'],['特長3つ','比較表'],['使い方の流れ','フロー図'],['料金','比較表'],['導入事例','数字を大きく'],['お問い合わせ','箇条書き']]],
+  ['budget','予算・計画の説明','exec',[['結論：予算の総額と前年比','数字を大きく'],['前期の振り返り','棒グラフ'],['今期の重点施策','ピラミッド・階層'],['予算の内訳','円グラフ'],['前年との差の理由','比較表'],['目標（KPI）と確認の仕方','ロードマップ']]],
+  ['retro','プロジェクトの振り返り','boss',[['概要','箇条書き'],['目標と結果','比較表'],['よかったこと','箇条書き'],['うまくいかなかったこと','箇条書き'],['原因','ピラミッド・階層'],['次への改善策','比較表']]],
+  ['kaizen','業務改善の提案（社内）','boss',[['今の困りごと（数字で）','数字を大きく'],['原因','フロー図'],['改善案','ビフォー・アフター'],['効果','棒グラフ'],['進め方','ロードマップ'],['お願い','箇条書き']]],
+  ['research','調査結果の共有','dept',[['結論','数字を大きく'],['調査の概要','箇条書き'],['主な結果','棒グラフ'],['わかったこと（示唆）','2軸マトリクス'],['次のアクション','箇条書き']]],
+  ['recruit','採用・会社説明','public',[['会社をひと言で','数字を大きく'],['事業内容','フロー図'],['数字で見る会社','数字を大きく'],['働く人と文化',''],['仕事内容','ロードマップ'],['選考の流れ','フロー図']]],
+  ['free','その他（自由）','boss',[]]];
+const AUD=[['exec','経営層・役員','最初の1枚で結論がわかるように。金額・%などの数字と、判断してほしいことを明確に。細かい説明は付録へ'],['boss','部長・管理職','現状・課題・対策のつながりを明確に。リスクとスケジュールを入れる'],['staff','現場の担当者','具体的な作業・手順・何が変わるかを中心に。現場の言葉で'],['buyer','お客様（決裁者）','投資対効果・リスク・他社事例を中心に。専門用語は最小限'],['user','お客様（担当者）','導入後の使い方・手間・サポート体制を具体的に'],['expert','技術者・専門家','仕組み・根拠・データの出典を正確な用語で'],['new','新人・初めての人','用語を説明し、全体像を先に見せ、たとえ話を使う'],['dept','他部署・社内全体','前提を省きすぎず、自分たちに関係することを明確に'],['public','社外の一般の参加者','興味を引く導入とストーリーを重視。文字は少なく大きく']];
+const DENS=[['few','少なめ','1枚3行まで・話して伝える'],['mid','標準','1枚5行まで'],['many','多め','配布資料として読んでわかる']];
+const OPTS=[['msgTitle','各スライドの見出しを「言いたいこと」の文にしてもらう（例：×売上推移 → ○売上は3期連続で増加）'],['nofab','数字・固有名詞は材料にあるものだけ使い、ないものは【要確認】にしてもらう'],['big','本文の文字を14pt以上にしてもらう'],['look','仕上げにスライドを画像にして、見た目を自分で確認してもらう'],['notes','各スライドに発表者メモ（話す内容）を付けてもらう'],['qa','想定される質問と答えを付けてもらう'],['appendix','細かいデータは「付録」スライドに回してもらう'],['ask','作る前に、足りない情報があれば質問してもらう']];
+const OM={msgTitle:'各スライドの見出しは、そのスライドで言いたいことを短い文で書く（30字以内。例：×「売上推移」→ ○「売上は3期連続で増加」）',nofab:'数字・日付・固有名詞は「材料・要点」にあるものだけを使う。ないものは推測せず【要確認】と書く',notes:'各スライドに、発表者が話す内容のメモ（発表者ノート）を付ける',qa:'最後に、聞き手から出そうな質問と答えを3つ付ける（スライドとは別に）',appendix:'細かいデータや補足は、最後の「付録」スライドにまとめる',ask:'作り始める前に、足りない情報があれば質問してください（3つまで）。答えを受けてから作成してください'};
+const AIS=[['any','おまかせ（汎用）'],['claude','Claude'],['chatgpt','ChatGPT'],['gemini','Gemini'],['copilot','Copilot（PowerPoint）'],['code','python-pptxのコード']];
+const AIHINT={any:'',claude:'ファイルを作れる設定（コード実行・ファイル作成）がオンのチャットで使ってください',chatgpt:'ファイルを作れるモデル（コード実行が使えるもの）で使ってください',gemini:'.pptxを作れないときは、Googleスライドで作ってPowerPoint形式で書き出してもらう指示を入れています',copilot:'PowerPointで自社テンプレートを開いた状態で使ってください。座標の指示は効きにくく、入力できる文字数にも上限があるので、材料は短めに',code:'自分のPCにPythonとpython-pptxが必要です'};
+const AIOUT={any:'PowerPointで編集できる .pptx ファイルを作り、ダウンロードできる形で渡してください。作り方（使うライブラリや手順）はあなたの得意な方法でかまいません。',claude:'PowerPointで編集できる .pptx ファイルとして作成してください。作り方（使うライブラリや手順）はあなたの得意な方法でかまいません。',chatgpt:'PowerPointで編集できる .pptx ファイルを作成し、ダウンロードリンクで渡してください。作り方（使うライブラリや手順）はあなたの得意な方法でかまいません。',gemini:'PowerPointで編集できる .pptx ファイルを作成し、ダウンロードできるようにしてください。作れない場合はGoogleスライドで作成し、PowerPoint形式で書き出せるようにしてください。',copilot:'この内容で、開いているプレゼンテーションにスライドを作成してください。テンプレートのレイアウトを使ってください。',code:'python-pptx のコードを1つ書いてください（私のPCで実行し、output.pptx に保存します）。'};
+const P={scene:'exec',aud:'exec',ai:'any',two:true,dens:'mid',opts:['msgTitle','nofab','big','look'],countEdited:false,step:0};
+function prompt(){if(!S.v)return;const W=S.model.W,H=S.model.H,c=S.v.cover,b=S.v.body,ft=fontInfo('body'),fc=fontInfo('cover'),n=Math.max(1,+$('#count').value||6),free=$('#free input:checked').value==='1',tone=$('#tone').value;
+  const sc=SCN.find(x=>x[0]===P.scene),au=AUD.find(a=>a[0]===P.aud),dn=DENS.find(d=>d[0]===P.dens),has=k=>P.opts.includes(k),cop=P.ai==='copilot',code=P.ai==='code',two=P.two;
+  const cols=S.pal.filter(p=>p.on),ratio=Math.abs(W/H-16/9)<.02?'16:9':Math.abs(W/H-4/3)<.02?'4:3':'独自比率',sb=safe('body'),v=x=>$(x).value.trim();
   const avoid=v=>v.items.length?v.items.map((it,i)=>`  ${i+1}. ${it.where}（${it.what.replace(/（.*?）/g,'')}）：${pos(it.rect)}`).join('\n'):'  （なし）';
   const L=[];
-  L.push('# 依頼',free?'社内のPowerPointテンプレートに合わせたプレゼン資料を作ってください。下の「守ること」は必ず守り、それ以外のデザインはあなたの得意な表現で自由に工夫してください。目指すのは、プロのデザイナーやコンサル会社が作るような、ひと目で要点が伝わる美しいスライドです。':'社内のPowerPointテンプレートに合わせたスライドを作ってください。下の「守ること」のとおりに、中身を配置してください。',
+  L.push('# 依頼',`「${sc[0]==='free'?'プレゼン':sc[1]}」で使うプレゼン資料を、社内のPowerPointテンプレートに合わせて作ってください。`+(free?'下の「守ること」は必ず守り、それ以外のデザインはあなたの得意な表現で自由に工夫してください。目指すのは、プロのデザイナーやコンサル会社が作るような、ひと目で要点が伝わる美しいスライドです。':'下の「守ること」のとおりに、中身を配置してください。'),
     '帯・ロゴなどの装飾は、あとで私が自社のスライドマスターから付けます。あなたは中身だけを作ってください。','');
-  L.push('# 内容',`- テーマ：${$('#topic').value.trim()||'（ここにテーマ）'}`,`- 枚数：${n}枚（1枚目は表紙、2枚目以降は本文スライド）`,'- 材料・要点：',($('#mat').value.trim()||'（ここに材料・要点）').split('\n').map(s=>'  '+s).join('\n'),'');
-  L.push('# 出力のしかた');
-  if(fmt==='outline')L.push('まず、各スライドの「見出し・伝えたいこと・使うレイアウト（グラフ・比較・図解など）・本文」を文章で出してください。私が確認したあと、.pptx を作ってもらいます。');
-  else{L.push(fmt==='pptx'?'PowerPointで編集できる .pptx ファイルを作り、ダウンロードできる形で渡してください。作り方（使うライブラリや手順）はあなたの得意な方法でかまいません。':'python-pptx のコードを1つ書いてください（私のPCで実行し、output.pptx に保存します）。');
-    L.push(`- スライドサイズ：幅 ${f2(W)}cm × 高さ ${f2(H)}cm（${ratio}、EMUでは ${W} × ${H}）`,'- スライドの背景・帯・ロゴはあとで自社のスライドマスターから付くので、スライドマスターには何も描かず、白紙のスライドに中身を置く',
-      '- 文字・図形・表・グラフはPowerPointで編集できる形にする（スライド全体や文章を画像にしない）','- 数値はPowerPointのグラフ機能（編集できるグラフ）で描く')}
-  L.push('','# 守ること（自社フォーマットのルール）','## 全体','- 背景は塗りつぶさない（透明のまま）。帯・ロゴ・ページ番号・コピーライトなどの装飾は描かない',
+  L.push('# 前提',`- 場面：${sc[1]}`,`- 枚数：${n}枚（1枚目は表紙、2枚目以降は本文スライド）`,`- 聞き手：${au[1]}。${au[2]}`,`- テーマ（タイトル）：${v('#topic')||'（ここにテーマ）'}`);
+  if(v('#goal'))L.push(`- ゴール（聞き終わった相手にしてほしいこと）：${v('#goal')}`);
+  L.push(`- いちばん伝えたいこと：${v('#msg')||'（ここに結論）'}`,'','# 材料・要点（数字・データ・事実）',v('#mat')||'（ここに材料・要点）','');
+  if(sc[3].length){L.push(`# 話の流れの目安（内容に合わせて変えてよい${sc[3].length+1!==n?`。全体で${n}枚になるよう、分けたりまとめたりする`:''}）`,'1. 表紙');sc[3].forEach((r,i)=>L.push(`${i+2}. ${r[0]}${r[1]?`（図の案：${r[1]}）`:''}`));L.push('')}
+  L.push('# スライドの作り方',`- 文字の量：${dn[1]}（${dn[2]}）`);for(const k of P.opts)if(OM[k])L.push('- '+OM[k]);L.push('');
+  const how=['# 出力のしかた',AIOUT[P.ai]];
+  if(!cop)how.push(`- スライドサイズ：幅 ${f2(W)}cm × 高さ ${f2(H)}cm（${ratio}、EMUでは ${W} × ${H}）`,'- スライドの背景・帯・ロゴはあとで自社のスライドマスターから付くので、スライドマスターには何も描かず、白紙のスライドに中身を置く');
+  how.push('- 文字・図形・表・グラフはPowerPointで編集できる形にする（スライド全体や文章を画像にしない）','- 数値はPowerPointのグラフ機能（編集できるグラフ）で描く');
+  const R=[];
+  R.push('# 守ること（自社フォーマットのルール）','## 全体','- 背景は塗りつぶさない（透明のまま）。帯・ロゴ・ページ番号・コピーライトなどの装飾は描かない',
     `- 自社の背景色は ${b.bgc}${lum(b.bgc)<.45?'（濃い色）なので、文字は明るい色にする':'なので、それに合う文字色にする'}`,
     `- フォント：見出しは「${ft.hfE||'メイリオ'}」、本文は「${ft.bfE||'メイリオ'}」（すべての文字をこの2つで）`,'- 使ってよい色：');
-  let acc=false;cols.forEach(p=>{let r=p.role;if(!r&&!acc){r='アクセントカラー';acc=true}L.push(`  - ${p.hex}${r?`（${r}）`:''}`)});L.push(`  - 文字の基本色：${ft.bc}`,
+  let acc=false;cols.forEach(p=>{let r=p.role;if(!r&&!acc){r='アクセントカラー';acc=true}R.push(`  - ${p.hex}${r?`（${r}）`:''}`)});R.push(`  - 文字の基本色：${ft.bc}`,
     free?'- 上の色に白を混ぜた薄い色（面の塗りや背景のカード向け）と、グレーの濃淡は使ってよい。それ以外の色みは使わない':'- 上記以外の色は使わない（グレーの濃淡は可）','');
-  L.push('## 表紙（1枚目）');
-  if(c.ph.title)L.push(`- タイトル：${pos(c.ph.title.rect)}／${fc.ts}pt／色 ${fc.tc}`);else L.push(`- タイトル：次の範囲の中央付近に大きく置く：${pos(safe('cover'))}`);
-  if(c.ph.sub)L.push(`- サブタイトル（日付・部署名など）：${pos(c.ph.sub.rect)}／${Math.min(fc.bs,24)}pt`);
-  if(lum(fc.tc)>.8)L.push('- ※タイトルが白いのは、あとで付く自社の装飾の上に載るため。白紙のままだと見えないが、色は変えない');
-  L.push(`- 文字を置いてよい範囲：${pos(safe('cover'))}`,'- 次の範囲には何も置かない（自社の装飾がある場所）：',avoid(c),'');
-  L.push('## 本文スライド（2枚目以降）');
-  if(b.ph.title)L.push(`- 見出し：${pos(b.ph.title.rect)}／${ft.ts}pt／色 ${ft.tc}（全スライドで同じ位置・同じ書式）`);
-  L.push(`- 本文・図表を置く範囲：${pos(sb)}（${free?'この範囲の中なら配置は自由。':''}はみ出さない）`,`- 本文の文字の基準：${ft.bs}pt／色 ${ft.bc}`,'- 次の範囲には何も置かない（自社の装飾がある場所）：',avoid(b),'');
-  if(free){L.push('# デザインの自由と目安（ここはあなたの判断で）');
-    if(TONE[tone])L.push(`- 方向性：${TONE[tone]}`);
-    L.push('- スライドごとに、内容に合うレイアウトを選ぶ。例：大きな数字で見せる／グラフと読み取り／2〜3列の比較／時系列・ロードマップ／工程・フロー図／2軸のマトリクス／強調行つきの表。同じレイアウトを3枚以上続けない',
+  R.push('## 表紙（1枚目）');
+  if(c.ph.title)R.push(`- タイトル：${pos(c.ph.title.rect)}／${fc.ts}pt／色 ${fc.tc}`);else R.push(`- タイトル：次の範囲の中央付近に大きく置く：${pos(safe('cover'))}`);
+  if(c.ph.sub)R.push(`- サブタイトル（日付・部署名など）：${pos(c.ph.sub.rect)}／${Math.min(fc.bs,24)}pt`);
+  if(lum(fc.tc)>.8)R.push('- ※タイトルが白いのは、あとで付く自社の装飾の上に載るため。白紙のままだと見えないが、色は変えない');
+  R.push(`- 文字を置いてよい範囲：${pos(safe('cover'))}`,'- 次の範囲には何も置かない（自社の装飾がある場所）：',avoid(c),'','## 本文スライド（2枚目以降）');
+  if(b.ph.title)R.push(`- 見出し：${pos(b.ph.title.rect)}／${ft.ts}pt／色 ${ft.tc}（全スライドで同じ位置・同じ書式）`);
+  R.push(`- 本文・図表を置く範囲：${pos(sb)}（${free?'この範囲の中なら配置は自由。':''}はみ出さない）`,`- 本文の文字の基準：${ft.bs}pt／色 ${ft.bc}`,'- 次の範囲には何も置かない（自社の装飾がある場所）：',avoid(b),'');
+  if(free){R.push('# デザインの自由と目安（ここはあなたの判断で）');if(TONE[tone])R.push(`- 方向性：${TONE[tone]}`);
+    R.push('- スライドごとに、内容に合うレイアウトを選ぶ。例：大きな数字で見せる／グラフと読み取り／2〜3列の比較／時系列・ロードマップ／工程・フロー図／2軸のマトリクス／強調行つきの表。同じレイアウトを3枚以上続けない',
       `- 「本文・図表を置く範囲」（高さ ${f2(sb.h)}cm）の8〜9割を使い切る。上に寄せて下が空く配置にしない。要素どうしの間隔はそろえる`,
       '- 各スライドに、グラフ・図解・大きな数字・図形など、目で見てわかる要素を必ず1つ以上入れる。文字だけのスライドにしない',
-      `- 文字の大きさにメリハリをつける：強調する数字は32〜60pt、小見出しは${Math.max(16,ft.bs+2)}〜${Math.max(16,ft.bs+2)+4}pt、本文は${$('#r2').checked?14:12}〜${Math.max(18,ft.bs)}pt`,
+      `- 文字の大きさにメリハリをつける：強調する数字は32〜60pt、小見出しは${Math.max(16,ft.bs+2)}〜${Math.max(16,ft.bs+2)+4}pt、本文は${has('big')?14:12}〜${Math.max(18,ft.bs)}pt`,
       '- 色の使い方：大事なところはメインカラー、いちばん注目させたい所だけアクセントカラー（1枚に1〜2か所）。広い面は薄い色で',
       '- 角の丸み・線の太さ・影の有無など、図形の様式は全スライドで統一する','- 文章は短く（1項目40字以内）。数字と体言止めで言い切る','')}
-  L.push('# 仕上がりのルール');if($('#r1').checked)L.push('- 1枚に1つのメッセージ。見出しはそのスライドの結論を30字以内で');
-  if($('#r2').checked)L.push('- 本文の文字は14pt以上（出典・注記は10pt以上）。入りきらないときは文字を小さくせず、要点を削るかスライドを分ける');
-  L.push('- 図形・表・グラフは「使ってよい色」だけで塗る');
-  if($('#r3').checked)L.push(fmt==='code'?'- コードの中で、すべての要素が範囲の中に収まり「何も置かない範囲」に重ならないことを座標で確認する':'- 渡す前にスライドを画像にして見た目を確かめ、空きすぎ・詰まりすぎ・重なり・はみ出し・文字のあふれがあれば直す（画像にできない場合は座標で確認）');
-  const o=$('#out'),nv=L.join('\n');if(o.value&&o.value!==nv){o.classList.add('flash');clearTimeout(o._t);o._t=setTimeout(()=>o.classList.remove('flash'),900)}o.value=nv;
+  R.push('# 仕上がりのルール');
+  if(has('big'))R.push('- 本文の文字は14pt以上（出典・注記は10pt以上）。入りきらないときは文字を小さくせず、要点を削るかスライドを分ける');
+  R.push('- 図形・表・グラフは「使ってよい色」だけで塗る');
+  if(has('look'))R.push(code?'- コードの中で、すべての要素が範囲の中に収まり「何も置かない範囲」に重ならないことを座標で確認する':'- 渡す前にスライドを画像にして見た目を確かめ、空きすぎ・詰まりすぎ・重なり・はみ出し・文字のあふれがあれば直す（画像にできない場合は座標で確認）');
+  let steps;
+  if(!two)steps=[[...L,...how,'',...R].join('\n')];
+  else steps=[[...L,'# 出力（今回は構成案だけ）','- まだスライドは作らないでください','- スライドごとに「見出し（言いたいこと）」「本文の要点」「使うレイアウト（グラフ・比較・図解など）」を表で示してください','- 下の「守ること」の範囲に収まる分量で考えてください','- 確認したい点があれば、最後に質問してください','',...R].join('\n'),
+    ['構成案を確認しました。この構成でスライドを作成してください。','最初にお伝えした「守ること」「デザインの自由と目安」「仕上がりのルール」はそのまま守ってください。','','# 修正してほしい点（あれば書き足してください）','- （なし）','',...how].join('\n')];
+  if(P.step>=steps.length)P.step=0;
+  $('#stepBar').innerHTML=steps.length>1?steps.map((_,i)=>`<button data-st="${i}" aria-pressed="${i===P.step}">${i?'手順2：スライドを作ってもらう':'手順1：構成案をもらう'}</button>`).join(''):'';
+  const o=$('#out'),nv=steps[P.step].replace(/\n{3,}/g,'\n\n');if(o.value&&o.value!==nv){o.classList.add('flash');clearTimeout(o._t);o._t=setTimeout(()=>o.classList.remove('flash'),900)}o.value=nv;
   $('#src').textContent=`この指示文の元：${S.model.fileName}／表紙「${c.L.name}」・本文「${b.L.name}」（${new Date().toLocaleTimeString('ja-JP')} 更新）`}
-
+function drawForm(){const pl=(id,list,cur,attr)=>{$(id).innerHTML=list.map(x=>`<button type="button" class="pill" data-${attr}="${x[0]}" aria-pressed="${x[0]===cur}" ${x[2]&&attr==='dens'?`title="${esc(x[2])}"`:''}>${esc(x[1])}</button>`).join('')};
+  pl('#scn',SCN,P.scene,'scn');pl('#aud',AUD,P.aud,'aud');pl('#ai',AIS,P.ai,'ai');pl('#dens',DENS,P.dens,'dens');
+  $('#audHint').textContent='伝え方：'+AUD.find(a=>a[0]===P.aud)[2];$('#aiHint').textContent=AIHINT[P.ai];
+  const sc=SCN.find(x=>x[0]===P.scene);$('#flowHint').textContent=sc[3].length?'話の流れの目安（指示文に入ります。AIが内容に合わせて調整します）：表紙 → '+sc[3].map(r=>r[0]).join(' → '):'';
+  $('#opts').innerHTML=OPTS.map(([k,l])=>`<label><input type="checkbox" data-op="${k}" ${P.opts.includes(k)?'checked':''}> ${esc(l)}</label>`).join('')}
 /* ---------- 画面の流れ ---------- */
 const S={gen:0,model:null,mi:0,cover:0,body:0,view:'cover',mode:{cover:'max',body:'ph'},man:{},palOn:{},v:null,pal:[]};
 function pickDefaults(){const ls=S.model.masters[S.mi].lays,has=(l,r)=>l.els.some(e=>e.ph&&role(e.ph.type)===r);
@@ -496,7 +552,14 @@ $$('.tabs button').forEach(b=>b.addEventListener('click',()=>{S.view=b.dataset.v
 $('#safeMode').addEventListener('change',e=>{const k=S.view;if(e.target.value==='man')S.man[k]={...safe(k)};S.mode[k]=e.target.value;render()});
 $('#safe4').addEventListener('input',e=>{const k=S.view,i=e.target;if(!i.dataset.k||i.value==='')return;S.man[k]={...safe(k),[i.dataset.k]:Math.max(0,+i.value)*CM};S.mode[k]='man';render()});
 $('#pal').addEventListener('change',e=>{const p=S.pal[+e.target.dataset.i];if(p){p.on=e.target.checked;S.palOn[p.hex]=p.on;prompt()}});
-['#topic','#count','#mat','#r1','#r2','#r3','#tone'].forEach(s=>{$(s).addEventListener('input',prompt);$(s).addEventListener('change',prompt)});['#fmt','#free'].forEach(s=>$(s).addEventListener('change',prompt));
+['#topic','#goal','#msg','#mat','#tone'].forEach(s=>{$(s).addEventListener('input',prompt);$(s).addEventListener('change',prompt)});$('#free').addEventListener('change',prompt);
+$('#count').addEventListener('input',()=>{P.countEdited=true;prompt()});$('#two').addEventListener('change',e=>{P.two=e.target.checked;P.step=0;prompt()});
+$('#stepBar').addEventListener('click',e=>{const t=e.target.closest('[data-st]');if(t){P.step=+t.dataset.st;prompt()}});
+$('#opts').addEventListener('change',e=>{const k=e.target.dataset.op;if(k){P.opts=e.target.checked?[...P.opts,k]:P.opts.filter(x=>x!==k);prompt()}});
+document.querySelector('#main').addEventListener('click',e=>{const t=e.target.closest('.pill');if(!t)return;const d=t.dataset;
+  if(d.scn){P.scene=d.scn;const sc=SCN.find(x=>x[0]===d.scn);P.aud=sc[2];if(!P.countEdited&&sc[3].length)$('#count').value=sc[3].length+1}
+  else if(d.aud)P.aud=d.aud;else if(d.ai)P.ai=d.ai;else if(d.dens)P.dens=d.dens;else return;drawForm();prompt()});
+drawForm();$('#count').value=SCN[0][3].length+1;
 const flash=(el,t)=>{el.textContent=t;clearTimeout(el._t);el._t=setTimeout(()=>el.textContent='',3000)};
 async function copyText(t,msg){try{await navigator.clipboard.writeText(t);flash($('#cpyMsg'),msg)}catch(e){$('#out').select();flash($('#cpyMsg'),'自動コピーできませんでした。選択された文字を Ctrl+C でコピーしてください')}}
 $('#cpy').addEventListener('click',()=>copyText($('#out').value,'指示文をコピーしました'));
